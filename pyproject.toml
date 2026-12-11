@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10"]
+dev = ["pytest>=8", "pytest-bdd>=7", "ruff>=0.5", "mypy>=1.10"]
 
 [tool.setuptools]
 packages = ["agent", "agent.tools", "builder", "verifier"]
@@ -26,3 +26,8 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# pytest-bdd turns Gherkin tags into pytest marks. Silence the unknown-mark noise ONLY for the
+# controlled BDD vocabulary prefixes, so a mistyped tag (e.g. "serverity:") still warns.
+filterwarnings = [
+  "ignore:Unknown pytest.mark.(audience|usecase|category|quality|severity):pytest.PytestUnknownMarkWarning",
+]

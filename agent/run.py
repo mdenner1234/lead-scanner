@@ -134,8 +134,8 @@ def _receipt_holds(rnd: dict, cites: list[str], sources: list[dict]) -> bool:
 # --- stubs to flesh out next (kept narrow; the control flow above is the contract) ---
 
 def _plan_queries(lane: str) -> list[str]:
-    """Deterministic query templates per lane (funding + recency + US)."""
-    raise NotImplementedError("query templates per lane")
+    """Deterministic per-lane query templates (funding + US), from config."""
+    return [t.format(lane=lane) for t in CONFIG["search"]["query_templates"]]
 
 
 def _to_consideration(analysis: dict, lane: str) -> dict:

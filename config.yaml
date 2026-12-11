@@ -14,7 +14,27 @@ model:
 
 search:
   provider: "tavily"                   # swappable; must return general web results
+  endpoint: "https://api.tavily.com/search"
   max_results_per_query: 10
+  # Sources never returned or opened: scraping-prohibited / behind-login / low-signal
+  # aggregators. Matched by registrable domain (exact host or subdomain), never substring,
+  # so "notglassdoor.com" is allowed and "fr.linkedin.com" is blocked. Tune as needed.
+  banned_domains:
+    - glassdoor.com
+    - reddit.com
+    - linkedin.com
+    - apollo.io
+    - rocketreach.co
+    - zoominfo.com
+    - clearbit.com
+    - indeed.com
+  # Deterministic per-lane query templates ({lane} is substituted in code). The model never
+  # writes a query; this is the full, auditable set of searches a run can issue per lane.
+  query_templates:
+    - '{lane} startup raises Series A funding United States'
+    - '{lane} startup raises Series B funding United States'
+    - '{lane} company Series C or Series D funding round United States'
+    - '{lane} nonprofit awarded grant United States'
 
 limits:
   max_candidates_per_run: 120
