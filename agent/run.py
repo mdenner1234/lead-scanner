@@ -18,7 +18,7 @@ import hashlib
 import json
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -49,7 +49,7 @@ class RunOutput:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _config_hash() -> str:
@@ -60,7 +60,7 @@ def _config_hash() -> str:
 def run() -> RunOutput:
     out = RunOutput(
         run={
-            "run_id": datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S"),
+            "run_id": datetime.now(UTC).strftime("%Y%m%d-%H%M%S"),
             "started_at": _now(),
             "model": CONFIG["model"]["slug"],
             "config_hash": _config_hash(),
@@ -114,11 +114,11 @@ def _consider(url: str, lane: str, out: RunOutput) -> None:
 
     # WRITE-TIME RECEIPT GATE: a funding fact is trusted only if re-fetch + match holds.
     rnd = cons.get("round")
-    if cons["decision"] == "Accepted" and rnd:
-        if not _receipt_holds(rnd, cons["cites"], out.sources):
-            cons["decision"] = "ReviewedOut"
-            cons["reason"] = "receipt unverifiable — cited quote not found on re-fetch"
-            cons["evidence_state"] = "not-assessed"
+    needs_receipt = cons["decision"] == "Accepted" and rnd
+    if needs_receipt and not _receipt_holds(rnd, cons["cites"], out.sources):
+        cons["decision"] = "ReviewedOut"
+        cons["reason"] = "receipt unverifiable — cited quote not found on re-fetch"
+        cons["evidence_state"] = "not-assessed"
     out.considerations.append(cons)
 
 

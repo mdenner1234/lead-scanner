@@ -4,10 +4,10 @@ so it works headless in CI. Writes the current-leads projection; the graph is th
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import httpx
 import yaml
-from pathlib import Path
 
 CONFIG = yaml.safe_load((Path(__file__).resolve().parents[2] / "config.yaml").read_text())
 

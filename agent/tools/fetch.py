@@ -6,7 +6,7 @@ confirm nothing drifted, and so the write-time receipt gate can match the verbat
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
@@ -17,7 +17,7 @@ def get(url: str) -> dict:
     text = _readable_text(r.text)
     return {
         "url": url,
-        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "fetched_at": datetime.now(UTC).isoformat(),
         "http_status": r.status_code,
         "content_hash": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         "text": text,                 # kept in-process; excerpt is persisted, not full text
