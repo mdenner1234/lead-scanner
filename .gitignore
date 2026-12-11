@@ -1,0 +1,22 @@
+# secrets
+.env
+*.local
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# build artifacts
+*.egg-info/
+dist/
+build/
+
+# Kuzu DB is a rebuildable artifact; the committed source of truth is the
+# run-output JSON (data/runs/*.json) replayed into the graph. Ignore the binary DB.
+data/graph.kuzu/
+data/*.kuzu

@@ -1,0 +1,188 @@
+# lead-scanner ontology
+# ============================================================================
+# SINGLE SOURCE OF TRUTH for: the property graph schema, the Baserow projection,
+# the agent's prompts, and the deterministic verifier's checks.
+#
+# CORE PRINCIPLE — the graph is an APPEND-ONLY LOG *and* the source of truth.
+#   Everything the agent searches, opens, and considers is recorded — whether it
+#   is accepted or reviewed out. Nothing it looked at is thrown away. The list of
+#   "current accepted leads" is a PROJECTION over this log, not a separate store.
+#
+#   Log nodes (Run / SearchQuery / SearchResult / Source / Consideration) are
+#   never mutated or deleted. A new weekly run APPENDS; it never overwrites.
+#   Entity nodes (Company / Investor / ...) hold the latest resolved view and are
+#   reconstructable by replaying the log.
+# ============================================================================
+
+meta:
+  version: 0.1.0
+  storage: kuzu              # embedded property graph, committed to the repo (git-native)
+  projection: baserow        # human-browsable VIEW of current leads (table 1376362)
+  append_only: true          # enforced by the verifier (see invariants)
+  geography_scope: "United States only (set 2026-12-10)"
+
+# ---------------------------------------------------------------------------
+# ENTITY NODES — the domain we learn about (the "source of truth" layer)
+# ---------------------------------------------------------------------------
+entities:
+  Company:
+    identity: domain          # canonical key for entity resolution / dedup
+    properties:
+      name:        {type: string,  required: true}
+      domain:      {type: string,  required: true, note: "canonical id; aliases resolve to this node"}
+      aliases:     {type: list,    note: "other names/domains seen across runs; powers dedup (Atomic == atomic.supply)"}
+      country:     {type: enum,    values: [United States]}
+      hq_state:    {type: ref,     ref: State, required: false, note: "HQ / operating state, NOT incorporation (user decision 2026-12-10)"}
+      org_type:    {type: enum,    values: [for-profit, nonprofit]}
+      website:     {type: url}
+      design_gap:        {type: enum, rubric: design_gap}
+      ux_intensity:      {type: enum, rubric: product_ux_intensity}
+      company_scale:     {type: enum, rubric: company_scale}
+      business_phone:    {type: string, required: false, note: "company's own main line only; never cell/aggregator"}
+      contact_email:     {type: string, required: false, note: "verbatim on an acceptable source only; never a guessed pattern"}
+  Investor:
+    identity: name
+    properties:
+      name: {type: string, required: true}
+  Person:
+    identity: [name, company]
+    properties:
+      name:  {type: string, required: true}
+      title: {type: string}
+  Round:
+    identity: [company, stage, announced_date]
+    properties:
+      stage:          {type: enum, values: [Seed, "Series A", "Series B", "Series C", "Series D", "Nonprofit (grant-funded)"]}
+      amount_usd:     {type: number, note: "parsed; keep the raw string in Source excerpt"}
+      amount_raw:     {type: string}
+      announced_date: {type: date}
+  Grant:
+    identity: [org, funder, announced_date]
+    properties:
+      amount_usd:     {type: number, note: "nonprofit Accepted requires > 500000"}
+      funder:         {type: string}
+      announced_date: {type: date}
+  Industry: {identity: name}
+  State:    {identity: code, note: "50 states + DC"}
+
+# ---------------------------------------------------------------------------
+# LOG / PROVENANCE NODES — APPEND-ONLY. This is the audit trail.
+# Everything the agent did is one of these. Never mutated, never deleted.
+# ---------------------------------------------------------------------------
+log:
+  Run:
+    identity: run_id
+    properties:
+      run_id:      {type: string}
+      started_at:  {type: datetime}
+      model:       {type: string, note: "e.g. deepseek/deepseek-chat-v3 @ provider"}
+      config_hash: {type: string, note: "hash of ontology + prompts + config used"}
+      lane_set:    {type: list}
+      counts:      {type: map,  note: "queries, results, fetched, considered, accepted, reviewed_out"}
+  SearchQuery:
+    identity: query_id
+    properties:
+      query_id:     {type: string}
+      text:         {type: string, required: true}
+      lane:         {type: string}
+      issued_at:    {type: datetime}
+      result_count: {type: number}
+  SearchResult:       # EVERY result surfaced, even ones never opened
+    identity: [query_id, url]
+    properties:
+      url:         {type: url, required: true}
+      title:       {type: string}
+      rank:        {type: number}
+      pursued:     {type: bool, note: "did the agent open it?"}
+      skip_reason: {type: string, required: false, note: "why not pursued (if pursued=false)"}
+  Source:             # EVERY URL actually fetched — the evidence, with tamper-evidence
+    identity: [url, fetched_at]
+    properties:
+      url:          {type: url, required: true}
+      fetched_at:   {type: datetime}
+      http_status:  {type: number}
+      content_hash: {type: string, note: "sha256 of fetched text; tamper-evidence + re-fetch check"}
+      excerpt:      {type: string, note: "the load-bearing passage (e.g. the funding receipt), verbatim"}
+  Consideration:      # ONE per company per run — the decision record (accepted OR not)
+    identity: [run_id, company]
+    properties:
+      considered_at:  {type: datetime}
+      decision:       {type: enum, values: [Accepted, ReviewedOut], required: true}
+      reason:         {type: string, required: true, note: "specific; never blank — esp. for ReviewedOut"}
+      evidence_state: {type: enum, rubric: evidence_state}
+      fit_score:      {type: number, required: false}
+      fit_breakdown:  {type: string, required: false}
+      revisit_trigger: {type: string, required: false, note: "what would requalify a ReviewedOut company"}
+
+# ---------------------------------------------------------------------------
+# RELATIONSHIPS (directed; some carry properties)
+# ---------------------------------------------------------------------------
+relationships:
+  # domain edges
+  - {from: Company,      type: RAISED,          to: Round}
+  - {from: Round,        type: LED_BY,          to: Investor, properties: {role: lead}}
+  - {from: Round,        type: HAS_PARTICIPANT, to: Investor}
+  - {from: Company,      type: RECEIVED,        to: Grant}
+  - {from: Grant,        type: FROM_FUNDER,     to: Investor}
+  - {from: Person,       type: FOUNDER_OF,      to: Company}
+  - {from: Company,      type: OPERATES_IN,     to: Industry}
+  - {from: Company,      type: HQ_IN,           to: State}
+  # log / provenance edges
+  - {from: Run,          type: ISSUED,          to: SearchQuery}
+  - {from: SearchQuery,  type: RETURNED,        to: SearchResult}
+  - {from: SearchResult, type: POINTS_TO,       to: Source,    note: "when pursued=true"}
+  - {from: Run,          type: PRODUCED,        to: Consideration}
+  - {from: Consideration,type: ABOUT,           to: Company}
+  - {from: Consideration,type: CITES,           to: Source,    note: "evidence behind the decision"}
+  - {from: Round,        type: EVIDENCED_BY,    to: Source,    note: "the funding receipt source"}
+  - {from: Grant,        type: EVIDENCED_BY,    to: Source}
+
+# ---------------------------------------------------------------------------
+# FIELD RUBRICS — explicit criteria the model classifies against.
+# Injected into prompts AND enforced (enum membership) by the verifier.
+# The `never` lines are negative examples (arch-encode style).
+# ---------------------------------------------------------------------------
+rubrics:
+  decision:
+    Accepted:    "US AND (Series A–D for-profit OR nonprofit grant > $500k) AND a funding receipt was opened and verbatim-quoted this run"
+    ReviewedOut: "any disqualifier; MUST carry a specific reason"
+    never: "a considered company with no decision recorded — every candidate gets exactly one decision"
+  design_gap:
+    High gap:      "funding + >=1 non-design product/eng role open AND no product/UX designer role open"
+    Partial gap:   "only a brand/marketing designer open; no product/UX designer"
+    Hiring design: "an in-house product/UX designer role is open"
+    Mature design: "an established in-house design team is present"
+    Unknown:       "roles not determinable from an opened source"
+    never: "infer a gap from company size or sector alone, with no opened roles source"
+  product_ux_intensity:
+    High:   "rich end-user product surface (dashboards, consumer app, data-dense UI)"
+    Medium: "real but narrower UI (ops console, B2B tool)"
+    Low:    "infrastructure/hardware/defense with little end-user surface"
+  company_scale:
+    ICP:     "funded startup in the target range"
+    Scaleup: "large raise / high valuation, past early stage"
+    Large:   "enterprise scale (penalized in fit)"
+  evidence_state:
+    observed:                "a source the company itself published, opened this run"
+    observed-via-secondary:  "primary inaccessible; a reputable secondary opened and quoted this run"
+    reported:                "single or weak secondary source; flagged"
+    never: "'observed' without an opened URL AND a verbatim quote captured this run"
+
+# ---------------------------------------------------------------------------
+# INVARIANTS — the deterministic verifier enforces these; failure => red build.
+# ---------------------------------------------------------------------------
+invariants:
+  append_only:
+    - "every Consideration, SearchQuery, SearchResult, and Source from a prior Run still exists and is byte-identical (content_hash unchanged) — no silent deletion or mutation"
+  completeness:
+    - "every SearchResult with pursued=true has a Source"
+    - "every Company surfaced-and-pursued in a Run has exactly one Consideration in that Run"
+    - "every Consideration has decision in {Accepted, ReviewedOut} and a non-empty reason"
+  evidence:
+    - "every Accepted Consideration CITES >=1 Source whose content_hash re-fetches and whose excerpt contains the verbatim funding receipt"
+    - "evidence_state=observed implies a Source published by the company itself"
+  scope:
+    - "no Accepted Company has country != 'United States'"
+    - "every nonprofit Accepted has a Grant with amount_usd > 500000"
+  identity:
+    - "no two Company nodes share a domain or alias (entity resolution holds)"
