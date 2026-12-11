@@ -1,0 +1,41 @@
+# Runtime configuration (non-secret). Secrets live in GitHub Actions Secrets / .env.
+# The model is a single swappable value — change it to A/B DeepSeek vs Haiku vs Kimi.
+
+model:
+  # OpenRouter model slug. Provider routing pins US hosts + privacy policy.
+  slug: "deepseek/deepseek-chat-v3"
+  provider:
+    only: ["together", "fireworks"]   # US-based providers
+    allow_fallbacks: false
+    zdr: true                          # zero data retention
+    data_collection: "deny"            # no-training
+  temperature_extract: 0.0             # extraction is low-temperature, verbatim
+  temperature_classify: 0.2
+
+search:
+  provider: "tavily"                   # swappable; must return general web results
+  max_results_per_query: 10
+
+limits:
+  max_candidates_per_run: 120
+  per_company_fetch_cap: 6
+  job_timeout_minutes: 60              # mirrors weekly.yml; caps runaway minute spend
+
+# Research lanes (US-only). Each becomes a set of SearchQuery nodes in the log.
+lanes:
+  - healthtech
+  - fintech
+  - ai-saas
+  - vertical-saas
+  - climate-robotics-logistics
+  - edtech-media
+  - nonprofit-cybersecurity
+
+scope:
+  geography: "United States"           # hard gate; non-US => ReviewedOut
+  nonprofit_min_grant_usd: 500000
+  funding_recency_days: 180            # for-profit rounds; informs fit, not a hard gate
+
+baserow:
+  database_id: 889292
+  table_id: 1376362                    # projection target (current leads)

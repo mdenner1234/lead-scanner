@@ -1,0 +1,64 @@
+name: weekly-scan
+
+on:
+  schedule:
+    # Monday ~08:42 ET. Cron is UTC and may be delayed by GitHub; this is 13:42 UTC (EST).
+    - cron: "42 13 * * 1"
+  workflow_dispatch: {}   # manual "Run now"
+
+concurrency:
+  group: weekly-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: write         # to commit the updated graph + run output back to the repo
+
+jobs:
+  research:
+    runs-on: ubuntu-latest          # 1x minute multiplier
+    timeout-minutes: 60             # caps runaway minute spend
+    steps:
+      - uses: actions/checkout@v4   # brings last week's graph into the runner
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - name: Run agent
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BASEROW_API_TOKEN: ${{ secrets.BASEROW_API_TOKEN }}
+          BASEROW_URL: ${{ secrets.BASEROW_URL }}
+          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
+        run: python -m agent.run
+      - name: Build graph + Baserow projection
+        env:
+          BASEROW_API_TOKEN: ${{ secrets.BASEROW_API_TOKEN }}
+          BASEROW_URL: ${{ secrets.BASEROW_URL }}
+        run: python -m builder.build "$(ls -t data/runs/*.json | head -1)"
+      - name: Commit updated log + graph back to the repo
+        run: |
+          git config user.name  "lead-scanner[bot]"
+          git config user.email "lead-scanner@users.noreply.github.com"
+          git add data/runs/*.json
+          git commit -m "weekly run $(date -u +%F)" || echo "nothing to commit"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: run-output
+          path: data/runs/*.json
+          retention-days: 14
+
+  verify:
+    needs: research
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4   # pulls the just-committed run output
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - name: Verify (fail-closed)
+        run: python -m verifier.verify --network "$(ls -t data/runs/*.json | head -1)"

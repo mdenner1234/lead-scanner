@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mdenner1234/lead-scanner/schema/lead.schema.json",
+  "title": "lead-scanner run output",
+  "description": "The agent hand-off: one validated object per weekly run. Derived from ontology.yaml. Code writes nothing to the graph/Baserow that does not validate against this schema.",
+  "type": "object",
+  "required": ["run", "queries", "sources", "considerations"],
+  "additionalProperties": false,
+  "properties": {
+    "run": {
+      "type": "object",
+      "required": ["run_id", "started_at", "model", "config_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {"type": "string"},
+        "started_at": {"type": "string", "format": "date-time"},
+        "model": {"type": "string"},
+        "config_hash": {"type": "string"},
+        "lane_set": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "queries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["query_id", "text", "lane", "issued_at", "results"],
+        "additionalProperties": false,
+        "properties": {
+          "query_id": {"type": "string"},
+          "text": {"type": "string"},
+          "lane": {"type": "string"},
+          "issued_at": {"type": "string", "format": "date-time"},
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["url", "pursued"],
+              "additionalProperties": false,
+              "properties": {
+                "url": {"type": "string", "format": "uri"},
+                "title": {"type": "string"},
+                "rank": {"type": "integer"},
+                "pursued": {"type": "boolean"},
+                "skip_reason": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "description": "Every URL actually fetched. content_hash + excerpt make evidence tamper-evident and re-checkable.",
+      "items": {
+        "type": "object",
+        "required": ["url", "fetched_at", "http_status", "content_hash"],
+        "additionalProperties": false,
+        "properties": {
+          "url": {"type": "string", "format": "uri"},
+          "fetched_at": {"type": "string", "format": "date-time"},
+          "http_status": {"type": "integer"},
+          "content_hash": {"type": "string"},
+          "excerpt": {"type": "string"}
+        }
+      }
+    },
+    "considerations": {
+      "type": "array",
+      "description": "ONE per company per run. Accepted OR ReviewedOut — nothing the agent considered is omitted.",
+      "items": {
+        "type": "object",
+        "required": ["company", "decision", "reason", "evidence_state", "cites"],
+        "additionalProperties": false,
+        "properties": {
+          "company": {
+            "type": "object",
+            "required": ["name", "domain", "country", "org_type"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string"},
+              "domain": {"type": "string"},
+              "aliases": {"type": "array", "items": {"type": "string"}},
+              "country": {"type": "string"},
+              "hq_state": {"type": ["string", "null"]},
+              "org_type": {"type": "string", "enum": ["for-profit", "nonprofit"]},
+              "website": {"type": ["string", "null"]},
+              "design_gap": {"type": ["string", "null"], "enum": ["High gap", "Partial gap", "Hiring design", "Mature design", "Unknown", null]},
+              "ux_intensity": {"type": ["string", "null"], "enum": ["High", "Medium", "Low", null]},
+              "company_scale": {"type": ["string", "null"], "enum": ["ICP", "Scaleup", "Large", null]},
+              "business_phone": {"type": ["string", "null"]},
+              "contact_email": {"type": ["string", "null"]}
+            }
+          },
+          "decision": {"type": "string", "enum": ["Accepted", "ReviewedOut"]},
+          "reason": {"type": "string", "minLength": 1},
+          "evidence_state": {"type": "string", "enum": ["observed", "observed-via-secondary", "reported", "inferred", "not-assessed"]},
+          "fit_score": {"type": ["number", "null"]},
+          "fit_breakdown": {"type": ["string", "null"]},
+          "revisit_trigger": {"type": ["string", "null"]},
+          "round": {
+            "type": ["object", "null"],
+            "required": ["stage", "evidence_url"],
+            "additionalProperties": false,
+            "properties": {
+              "stage": {"type": "string", "enum": ["Seed", "Series A", "Series B", "Series C", "Series D", "Nonprofit (grant-funded)"]},
+              "amount_usd": {"type": ["number", "null"]},
+              "amount_raw": {"type": ["string", "null"]},
+              "announced_date": {"type": ["string", "null"], "format": "date"},
+              "lead_investor": {"type": ["string", "null"]},
+              "participants": {"type": "array", "items": {"type": "string"}},
+              "evidence_url": {"type": "string", "format": "uri", "description": "must appear in sources[]; its excerpt holds the verbatim receipt"}
+            }
+          },
+          "founders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name"],
+              "additionalProperties": false,
+              "properties": {"name": {"type": "string"}, "title": {"type": ["string", "null"]}}
+            }
+          },
+          "industry": {"type": ["string", "null"]},
+          "cites": {
+            "type": "array",
+            "description": "URLs (each present in sources[]) that drove the decision.",
+            "items": {"type": "string", "format": "uri"}
+          }
+        }
+      }
+    }
+  }
+}
