@@ -106,9 +106,13 @@ def run() -> RunOutput:
 
 def _consider(url: str, lane: str, out: RunOutput) -> None:
     """Fetch a company source, have the model extract+classify, apply the receipt gate."""
-    src = fetch.get(url)                                  # code fetches
+    try:
+        src = fetch.get(url)                              # code fetches
+    except fetch.FetchRefused:
+        return                                            # robots/SSRF/scheme: this URL yields nothing
+    text = src.pop("text")                                # keep for analysis; persist excerpt, not text
     out.sources.append(src)
-    analysis = openrouter.extract_and_classify(src["text"], ONTOLOGY)   # model reasons over fetched text
+    analysis = openrouter.extract_and_classify(text, ONTOLOGY)   # model reasons over fetched text
 
     cons = _to_consideration(analysis, lane)
 
@@ -127,7 +131,10 @@ def _receipt_holds(rnd: dict, cites: list[str], sources: list[dict]) -> bool:
     quote = (rnd.get("amount_raw") or "").strip()
     if not quote or rnd.get("evidence_url") not in cites:
         return False
-    refetch = fetch.get(rnd["evidence_url"])
+    try:
+        refetch = fetch.get(rnd["evidence_url"])          # re-open the cited source
+    except fetch.FetchRefused:
+        return False                                      # unverifiable receipt: fail closed
     return quote.lower() in refetch["text"].lower()
 
 
