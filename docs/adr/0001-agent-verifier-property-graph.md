@@ -8,7 +8,7 @@
 
 A weekly research task finds funded US startups and grant-funded US nonprofits that fit a
 fractional product-design/dev agency, and records them with evidence. It currently runs as a
-**local Claude Code scheduled task** writing to a Baserow table, driven by a prose `SKILL.md`.
+**local Claude Code scheduled task** writing to a Baserow table, driven by a prose skill file.
 
 Two problems forced a redesign:
 
