@@ -36,6 +36,15 @@ search:
     - '{lane} company Series C or Series D funding round United States'
     - '{lane} nonprofit awarded grant United States'
 
+fetch:
+  user_agent: "lead-scanner/0.1 (+research; contact via repo)"
+  timeout_seconds: 30
+  max_redirects: 5
+  max_bytes: 5000000           # cap a single response body (DoS guard)
+  respect_robots: true
+  # The SSRF deny ranges (private, loopback, link-local incl. metadata, reserved, multicast) are
+  # enforced in code against the resolved IP(s), not here, so they cannot be loosened by a config edit.
+
 limits:
   max_candidates_per_run: 120
   per_company_fetch_cap: 6
