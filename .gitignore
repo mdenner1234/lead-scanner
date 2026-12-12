@@ -17,6 +17,9 @@ dist/
 build/
 
 # Kuzu DB is a rebuildable artifact; the committed source of truth is the
-# run-output JSON (data/runs/*.json) replayed into the graph. Ignore the binary DB.
+# run-output JSON (data/runs/*.json) replayed into the graph. Ignore the binary DB,
+# its write-ahead-log sidecar, and the staging copy the atomic rebuild swaps in.
 data/graph.kuzu/
 data/*.kuzu
+data/*.kuzu.wal
+data/*.kuzu.rebuilding*

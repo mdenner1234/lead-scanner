@@ -1,0 +1,201 @@
+"""Builder tests over a REAL temporary Kuzu graph (append-only log + domain dedup).
+
+No network and no committed graph: each test builds into tmp_path, so the append-only and identity
+guarantees are exercised against the actual graph engine, not a mock.
+"""
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+
+import kuzu
+import pytest
+
+from builder import build
+
+
+def _valid(run_id, considerations):
+    """A schema-valid run-output dict (for the rebuild path, which validates every file)."""
+    return {"run": {"run_id": run_id, "started_at": "2026-12-12T00:00:00+00:00", "model": "m", "config_hash": "h"},
+            "queries": [], "sources": [], "considerations": considerations}
+
+
+def _vcons(domain, name="Acme", decision="ReviewedOut"):
+    return {"company": {"name": name, "domain": domain, "country": "United States", "org_type": "for-profit"},
+            "decision": decision, "reason": "r", "evidence_state": "observed", "cites": []}
+
+
+def _run(run_id, considerations=(), sources=(), queries=()):
+    return {
+        "run": {"run_id": run_id, "started_at": "2026-12-12T00:00:00+00:00", "model": "m",
+                "config_hash": "h", "lane_set": ["ai-saas"]},
+        "queries": list(queries), "sources": list(sources), "considerations": list(considerations),
+    }
+
+
+def _cons(domain="acme.com", name="Acme", decision="Accepted", cites=(), round=None, fit_score=None, **company):
+    co = {"name": name, "domain": domain, "country": "United States", "org_type": "for-profit", **company}
+    c = {"company": co, "decision": decision, "reason": "r", "evidence_state": "observed", "cites": list(cites)}
+    if round is not None:
+        c["round"] = round
+    if fit_score is not None:
+        c["fit_score"] = fit_score
+    return c
+
+
+def _read(graph_dir, query, params=None):
+    return build._rows(kuzu.Connection(kuzu.Database(str(graph_dir))), query, params)
+
+
+def test_second_run_keeps_the_first_runs_log_nodes(tmp_path):
+    g = tmp_path / "g"
+    build.write_graph(_run("r1", [_cons()]), g)
+    build.write_graph(_run("r2", [_cons(name="Acme Inc")]), g)
+    assert {row[0] for row in _read(g, "MATCH (r:Run) RETURN r.run_id")} == {"r1", "r2"}
+    assert {row[0] for row in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}
+
+
+def test_prior_log_node_is_immutable(tmp_path):
+    g = tmp_path / "g"
+    src = {"url": "https://acme.com/news", "fetched_at": "2026-12-12T00:00:00+00:00",
+           "http_status": 200, "content_hash": "HASH_ONE", "excerpt": "first"}
+    build.write_graph(_run("r1", sources=[src]), g)
+    tampered = {**src, "content_hash": "HASH_TWO", "excerpt": "mutated"}
+    build.write_graph(_run("r2", sources=[tampered]), g)       # same (url, fetched_at) identity
+    assert {row[0] for row in _read(g, "MATCH (s:Source) RETURN s.content_hash")} == {"HASH_ONE"}
+
+
+def test_duplicate_run_id_is_refused(tmp_path):
+    g = tmp_path / "g"
+    build.write_graph(_run("r1", [_cons()]), g)
+    with pytest.raises(ValueError, match="written once"):      # a retried run cannot graft onto an old one
+        build.write_graph(_run("r1", [_cons(name="different")]), g)
+
+
+def test_same_domain_resolves_to_one_company_node(tmp_path):
+    g = tmp_path / "g"
+    build.write_graph(_run("r1", [_cons(domain="acme.com", name="Acme")]), g)
+    build.write_graph(_run("r2", [_cons(domain="Acme.COM", name="Acme Robotics")]), g)  # case variant
+    companies = _read(g, "MATCH (c:Company) RETURN c.domain, c.aliases")
+    assert len(companies) == 1 and companies[0][0] == "acme.com"       # normalized, deduped
+    assert set(companies[0][1]) == {"Acme", "Acme Robotics"}           # both spellings as aliases
+
+
+def test_url_and_www_variants_resolve_to_one_node(tmp_path):
+    g = tmp_path / "g"
+    build.write_graph(_run("r1", [_cons(domain="https://www.acme.com/")]), g)
+    build.write_graph(_run("r2", [_cons(domain="acme.com")]), g)
+    assert [row[0] for row in _read(g, "MATCH (c:Company) RETURN c.domain")] == ["acme.com"]
+
+
+def test_on_match_never_blanks_a_known_value(tmp_path):
+    g = tmp_path / "g"
+    build.write_graph(_run("r1", [_cons(website="https://acme.com", business_phone="+1-555-0100")]), g)
+    build.write_graph(_run("r2", [_cons(name="", website=None)]), g)   # later run missing those fields
+    row = _read(g, "MATCH (c:Company) RETURN c.name, c.website, c.business_phone")[0]
+    assert row == ["Acme", "https://acme.com", "+1-555-0100"]          # known values retained
+
+
+def test_round_amount_updates_on_a_later_correction(tmp_path):
+    g = tmp_path / "g"
+    rnd = {"stage": "Series A", "amount_raw": "$10M", "announced_date": "2026-12-01", "evidence_url": None}
+    build.write_graph(_run("r1", [_cons(round={**rnd, "amount_usd": 10_000_000})]), g)
+    build.write_graph(_run("r2", [_cons(round={**rnd, "amount_usd": 12_000_000, "amount_raw": "$12M"})]), g)
+    rounds = _read(g, "MATCH (x:Round) RETURN x.amount_usd, x.amount_raw")
+    assert len(rounds) == 1 and rounds[0] == [12_000_000.0, "$12M"]    # one round, corrected amount
+
+
+def test_two_considerations_for_one_domain_in_a_run_is_refused(tmp_path):
+    g = tmp_path / "g"
+    with pytest.raises(ValueError, match="two considerations for one domain"):
+        build.write_graph(_run("r1", [_cons(domain="acme.com"), _cons(domain="www.acme.com")]), g)
+
+
+def test_graph_links_consideration_company_round_and_investor(tmp_path):
+    g = tmp_path / "g"
+    src = {"url": "https://acme.com/news", "fetched_at": "2026-12-12T00:00:00+00:00",
+           "http_status": 200, "content_hash": "h", "excerpt": "Acme raised $12M"}
+    rnd = {"stage": "Series A", "amount_usd": 12_000_000, "amount_raw": "$12 million",
+           "announced_date": "2026-12-01", "lead_investor": "Example Ventures", "participants": [],
+           "evidence_url": "https://acme.com/news"}
+    data = _run("r1", [_cons(cites=["https://acme.com/news"], round=rnd, fit_score=80)], sources=[src])
+    build.write_graph(data, g)
+    assert _read(g, "MATCH (:Consideration)-[:ABOUT]->(c:Company) RETURN c.domain")[0][0] == "acme.com"
+    assert _read(g, "MATCH (:Company)-[:RAISED]->(r:Round) RETURN r.stage")[0][0] == "Series A"
+    assert _read(g, "MATCH (:Round)-[:LED_BY]->(i:Investor) RETURN i.name")[0][0] == "Example Ventures"
+    assert _read(g, "MATCH (:Consideration)-[:CITES]->(s:Source) RETURN s.content_hash")[0][0] == "h"
+
+
+def test_consideration_without_fit_score_or_round_builds(tmp_path):
+    g = tmp_path / "g"
+    build.write_graph(_run("r1", [_cons(decision="ReviewedOut")]), g)
+    assert _read(g, "MATCH (x:Consideration) RETURN x.decision")[0][0] == "ReviewedOut"
+
+
+def test_non_numeric_amount_is_rejected_not_silently_nulled(tmp_path):
+    g = tmp_path / "g"
+    bad = {"stage": "Series A", "amount_usd": "lots", "amount_raw": "$x", "announced_date": "2026-12-01"}
+    with pytest.raises(ValueError, match="expected a number"):
+        build.write_graph(_run("r1", [_cons(round=bad)]), g)
+
+
+def test_empty_domain_is_rejected_not_merged(tmp_path):
+    g = tmp_path / "g"
+    with pytest.raises(ValueError, match="domain"):       # else every empty-domain company false-merges
+        build.write_graph(_run("r1", [_cons(domain="")]), g)
+
+
+def test_search_nodes_are_scoped_per_run(tmp_path):
+    g = tmp_path / "g"
+    q = {"query_id": "Q1", "text": "ai", "lane": "ai-saas", "issued_at": "t1",
+         "results": [{"url": "https://x.com", "rank": 1, "pursued": True}]}
+    build.write_graph(_run("r1", queries=[q]), g)
+    # same stable query_id (sha1 of lane+text) next week, but different rank/pursued
+    q2 = {**q, "issued_at": "t2", "results": [{"url": "https://x.com", "rank": 9, "pursued": False}]}
+    build.write_graph(_run("r2", queries=[q2]), g)
+    assert len(_read(g, "MATCH (x:SearchQuery) RETURN x.id")) == 2         # one node per run, not merged
+    assert sorted(r[0] for r in _read(g, "MATCH (x:SearchResult) RETURN x.rank")) == [1, 9]  # both kept
+
+
+def test_round_amount_is_not_blanked_by_a_later_unknown(tmp_path):
+    g = tmp_path / "g"
+    build.write_graph(_run("r1", [_cons(round={"stage": "Series A", "announced_date": "2026-12-01",
+                                               "amount_usd": 10_000_000, "amount_raw": "$10M"})]), g)
+    build.write_graph(_run("r2", [_cons(round={"stage": "Series A", "announced_date": "2026-12-01"})]), g)
+    assert _read(g, "MATCH (x:Round) RETURN x.amount_usd, x.amount_raw")[0] == [10_000_000.0, "$10M"]
+
+
+def test_rebuild_is_repeatable_and_atomic(tmp_path):
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    g = tmp_path / "g.kuzu"
+    (runs / "20260101.json").write_text(json.dumps(_valid("r1", [_vcons("acme.com")])), encoding="utf-8")
+    (runs / "20260108.json").write_text(json.dumps(_valid("r2", [_vcons("beta.com")])), encoding="utf-8")
+    build.rebuild(runs_dir=runs, graph_dir=g, project_latest=False)
+    build.rebuild(runs_dir=runs, graph_dir=g, project_latest=False)       # B1: a second rebuild must not crash
+    assert {r[0] for r in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}
+
+    # A poison-pill committed run (two considerations for one domain) fails loud and leaves the good graph intact.
+    (runs / "20260115.json").write_text(
+        json.dumps(_valid("r3", [_vcons("acme.com"), _vcons("www.acme.com", "Dup")])), encoding="utf-8")
+    with pytest.raises(ValueError, match="two considerations"):
+        build.rebuild(runs_dir=runs, graph_dir=g, project_latest=False)
+    assert {r[0] for r in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}  # unchanged
+
+
+def test_log_nodes_are_never_mutated():
+    """Static mutation guard: no string literal that names a log node may carry a mutating clause
+    (ON MATCH / DELETE / DETACH), and every log node has a create-only MERGE. Discriminating: adding
+    an ON MATCH to a log-node MERGE makes this fail."""
+    tree = ast.parse(Path(build.__file__).read_text(encoding="utf-8"))
+    frags = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    writes = 0
+    for q in frags:
+        for label in build.LOG_NODES:
+            if f":{label} {{" in q:
+                if "MERGE (" in q and "ON CREATE" in q:
+                    writes += 1
+                for kw in ("ON MATCH", "DETACH", "DELETE"):
+                    assert kw not in q, f"{label} log node must never be mutated ({kw}): {q!r}"
+    assert writes >= len(build.LOG_NODES), "every log node must have a create-only MERGE write"
