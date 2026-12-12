@@ -15,3 +15,12 @@ unit tests (see `.github/workflows/ci.yml`), so they block merge.
 | fetch | The same page always produces the same content hash | api-consumer | boundary | reliability | high |
 | fetch | A page the site disallows via robots is skipped, not forced | api-consumer | negative | functional | high |
 | fetch | A URL whose host is a cloud-metadata address is refused | api-consumer | negative | security | critical |
+| model | Every result the model does not pursue is skipped with a reason | api-consumer | negative | functional | high |
+| model | A malformed triage response raises instead of pursuing everything | api-consumer | error | reliability | high |
+| model | A page that hides an instruction cannot force an accept | api-consumer | adverse | security | critical |
+| model | An email not printed on the page is left blank | api-consumer | negative | security | critical |
+| model | A non-US company is reviewed out with the location named | api-consumer | negative | functional | high |
+| model | A nonprofit grant at or below the threshold is reviewed out | api-consumer | boundary | functional | high |
+| model | A qualifying US for-profit with a verbatim receipt is accepted | api-consumer | happy | functional | high |
+| model | A qualifying US nonprofit above the threshold is accepted | api-consumer | happy | functional | high |
+| model | A considered-but-passed company still gets one decision record | api-consumer | happy | functional | medium |
