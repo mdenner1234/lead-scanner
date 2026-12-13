@@ -27,3 +27,6 @@ unit tests (see `.github/workflows/ci.yml`), so they block merge.
 | builder | A second weekly run keeps the first run's records | api-consumer | happy | reliability | high |
 | builder | Two spellings of one company resolve to a single node | api-consumer | boundary | functional | high |
 | builder | An accepted lead becomes exactly one Baserow row on a re-run | api-consumer | happy | functional | high |
+| verifier | A clean second run appends without a violation | api-consumer | happy | reliability | critical |
+| verifier | A run that changes a prior record fails | api-consumer | error | reliability | critical |
+| verifier | A run that deletes a prior record fails | api-consumer | error | reliability | critical |
