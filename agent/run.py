@@ -16,10 +16,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 from jsonschema import validate
@@ -111,24 +114,27 @@ def _consider(url: str, lane: str, out: RunOutput) -> None:
     except fetch.FetchRefused:
         return                                            # robots/SSRF/scheme: this URL yields nothing
     text = src.pop("text")                                # keep for analysis; persist excerpt, not text
-    out.sources.append(src)
     analysis = openrouter.extract_and_classify(text, ONTOLOGY)   # model reasons over fetched text
 
-    cons = _to_consideration(analysis, lane)
+    cons = _to_consideration(analysis, lane, url)         # code owns the decision + the cited URL
 
-    # WRITE-TIME RECEIPT GATE: a funding fact is trusted only if re-fetch + match holds.
+    quote = (analysis.get("extracted") or {}).get("evidence_quote")
+    if quote:
+        src["excerpt"] = quote                            # persist the verbatim funding sentence
+    out.sources.append(src)
+
+    # WRITE-TIME RECEIPT GATE: an accepted funding fact is trusted only if the verbatim funding
+    # SENTENCE (not a bare amount, which could match anywhere) re-fetches and is still present.
     rnd = cons.get("round")
-    needs_receipt = cons["decision"] == "Accepted" and rnd
-    if needs_receipt and not _receipt_holds(rnd, cons["cites"], out.sources):
-        cons["decision"] = "ReviewedOut"
-        cons["reason"] = "receipt unverifiable — cited quote not found on re-fetch"
+    if cons["decision"] == "Accepted" and rnd and not _receipt_holds(rnd, quote, cons["cites"]):
+        _review_out(cons, "receipt unverifiable — cited funding sentence not found on re-fetch")
         cons["evidence_state"] = "not-assessed"
     out.considerations.append(cons)
 
 
-def _receipt_holds(rnd: dict, cites: list[str], sources: list[dict]) -> bool:
-    """Re-fetch the evidence URL and confirm the verbatim receipt is present."""
-    quote = (rnd.get("amount_raw") or "").strip()
+def _receipt_holds(rnd: dict, evidence_quote: object, cites: list[str]) -> bool:
+    """Re-fetch the cited URL and confirm the verbatim funding SENTENCE is still present."""
+    quote = (evidence_quote or "").strip() if isinstance(evidence_quote, str) else ""
     if not quote or rnd.get("evidence_url") not in cites:
         return False
     try:
@@ -145,9 +151,167 @@ def _plan_queries(lane: str) -> list[str]:
     return [t.format(lane=lane) for t in CONFIG["search"]["query_templates"]]
 
 
-def _to_consideration(analysis: dict, lane: str) -> dict:
-    """Map the model's structured analysis to a schema-valid Consideration dict."""
-    raise NotImplementedError("map analysis -> Consideration")
+# Enum vocabularies are DERIVED from the schema, so a schema edit can never leave this file
+# silently coercing a real value to None (one source of truth, not a hand-typed copy).
+_CONS_SCHEMA = SCHEMA["properties"]["considerations"]["items"]
+_COMPANY_SCHEMA = _CONS_SCHEMA["properties"]["company"]["properties"]
+
+
+def _schema_enum(node: dict) -> set:
+    return {v for v in node["enum"] if v is not None}
+
+
+_ORG_TYPES = _schema_enum(_COMPANY_SCHEMA["org_type"])
+_DECISIONS = _schema_enum(_CONS_SCHEMA["properties"]["decision"])
+_EVIDENCE_STATES = _schema_enum(_CONS_SCHEMA["properties"]["evidence_state"])
+_STAGES = _schema_enum(_CONS_SCHEMA["properties"]["round"]["properties"]["stage"])
+_DESIGN_GAPS = _schema_enum(_COMPANY_SCHEMA["design_gap"])
+_UX_LEVELS = _schema_enum(_COMPANY_SCHEMA["ux_intensity"])
+_SCALES = _schema_enum(_COMPANY_SCHEMA["company_scale"])
+
+# Business rules (the ontology decision rubric), NOT schema enums:
+_ACCEPTED_FORPROFIT_STAGES = {"Series A", "Series B", "Series C", "Series D"}
+_GRANT_STAGE = "Nonprofit (grant-funded)"
+_NONPROFIT_MIN = CONFIG["scope"]["nonprofit_min_grant_usd"]
+# The US gate is fail-closed, so this alias set only recovers obvious spellings of the config geography.
+_US_ALIASES = {CONFIG["scope"]["geography"].strip().lower(),
+               "united states", "united states of america", "usa", "u.s.a.", "us", "u.s."}
+
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_USD_RE = re.compile(r"\$?\s*([\d,]+(?:\.\d+)?)\s*(billion|million|thousand|b|m|k)?", re.IGNORECASE)
+_USD_MULT = {"billion": 1e9, "b": 1e9, "million": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3, "": 1}
+
+
+def _domain_of(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower().removeprefix("www.")
+
+
+def _s(value: object) -> str | None:
+    """A non-empty stripped string, or None — safe when the model returns a non-string."""
+    return value.strip() or None if isinstance(value, str) else None
+
+
+def _enum_or_none(value: object, allowed: set) -> object | None:
+    return value if value in allowed else None
+
+
+def _is_iso_date(value: object) -> bool:
+    return isinstance(value, str) and bool(_ISO_DATE.match(value))
+
+
+def _is_pos_number(value: object) -> bool:
+    """A real, finite, non-bool number (rejects NaN, inf, and True/False)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _parse_usd(amount_raw: object) -> int | None:
+    """Parse a USD integer from the VERBATIM amount string, so the threshold gate never trusts a
+    model-supplied number that could disagree with the quoted amount (e.g. '$100,000' vs 99000000)."""
+    if not isinstance(amount_raw, str):
+        return None
+    m = _USD_RE.search(amount_raw)
+    if not m:
+        return None
+    return int(float(m.group(1).replace(",", "")) * _USD_MULT[(m.group(2) or "").lower()])
+
+
+def _to_consideration(analysis: dict, lane: str, url: str) -> dict:
+    """Map the model's analysis to a schema-valid Consideration, then apply the hard scope gates.
+
+    The model proposes; code decides. amount_usd is parsed in code from the verbatim amount_raw (the
+    model's number is never trusted); org_type falls back to the grant stage, never to a permissive
+    default; and _apply_scope_gates enforces US-only, the stage rubric, and the nonprofit grant
+    threshold regardless of what the model said. The domain/website come only from the extracted
+    domain, never the publisher host (the domain is the Company identity key).
+    """
+    ex = analysis.get("extracted") or {}
+    cl = analysis.get("classified") or {}
+
+    model_domain = (_s(ex.get("domain")) or "").lower()
+    stage = ex.get("stage") if ex.get("stage") in _STAGES else None
+    raw_org = ex.get("org_type")
+    if raw_org in _ORG_TYPES:
+        org_type, org_determined = raw_org, True
+    elif stage == _GRANT_STAGE:
+        org_type, org_determined = "nonprofit", True          # a grant stage implies a nonprofit
+    else:
+        org_type, org_determined = "for-profit", False        # undetermined: schema placeholder, cannot accept
+
+    company = {
+        "name": _s(ex.get("name")) or "(name not found)",
+        "domain": model_domain or "(domain not resolved)",    # never the publisher host (identity key)
+        "country": _s(ex.get("country")) or "Unknown",
+        "org_type": org_type,
+        "hq_state": _s(ex.get("hq_state")),
+        "website": f"https://{model_domain}" if model_domain else None,
+        "design_gap": _enum_or_none(cl.get("design_gap"), _DESIGN_GAPS),
+        "ux_intensity": _enum_or_none(cl.get("ux_intensity"), _UX_LEVELS),
+        "company_scale": _enum_or_none(cl.get("company_scale"), _SCALES),
+        "business_phone": _s(ex.get("business_phone")),
+        "contact_email": _s(ex.get("contact_email")),
+    }
+
+    cons = {
+        "company": company,
+        "decision": cl.get("decision") if cl.get("decision") in _DECISIONS else "ReviewedOut",
+        "reason": _s(cl.get("reason")) or "no reason returned by the classifier",
+        "evidence_state": _enum_or_none(cl.get("evidence_state"), _EVIDENCE_STATES) or "not-assessed",
+        "cites": [url],
+    }
+
+    amount_raw = _s(ex.get("amount_raw"))
+    if amount_raw and stage:                                  # a round exists only with a verbatim amount
+        cons["round"] = {
+            "stage": stage,
+            "amount_usd": _parse_usd(amount_raw),             # parsed from the verbatim amount, not the model int
+            "amount_raw": amount_raw,
+            "announced_date": ex.get("announced_date") if _is_iso_date(ex.get("announced_date")) else None,
+            "lead_investor": _s(ex.get("lead_investor")),
+            "participants": [],
+            "evidence_url": url,
+        }
+
+    fit = cl.get("fit_score")
+    if _is_pos_number(fit) and 0 <= fit <= 100:
+        cons["fit_score"] = fit
+    breakdown = _s(cl.get("fit_breakdown"))
+    if breakdown:
+        cons["fit_breakdown"] = breakdown
+
+    if not org_determined and cons["decision"] == "Accepted":
+        _review_out(cons, "org type undetermined (for-profit vs nonprofit)")
+    _apply_scope_gates(cons)
+    return cons
+
+
+def _apply_scope_gates(cons: dict) -> None:
+    """Deterministic hard gates (the ontology decision rubric), enforced in code so neither a model
+    mistake nor a prompt injection in a fetched page can accept a company that fails them:
+    US-only, a for-profit stage of Series A-D, and a nonprofit grant above the threshold."""
+    if cons["decision"] != "Accepted":
+        return
+    country = cons["company"]["country"]
+    if country.strip().lower() not in _US_ALIASES:
+        _review_out(cons, f"outside the US ({country})")
+        return
+    rnd = cons.get("round")
+    stage = (rnd or {}).get("stage")
+    if cons["company"]["org_type"] == "nonprofit":
+        if stage != _GRANT_STAGE:
+            _review_out(cons, "nonprofit without a grant receipt")
+            return
+        amount = (rnd or {}).get("amount_usd")
+        if not _is_pos_number(amount) or amount <= _NONPROFIT_MIN:
+            _review_out(cons, f"nonprofit grant not above ${_NONPROFIT_MIN:,} ({(rnd or {}).get('amount_raw')})")
+            return
+    elif stage not in _ACCEPTED_FORPROFIT_STAGES:             # for-profit must be Series A-D
+        _review_out(cons, f"for-profit funding stage not Series A-D ({stage})")
+        return
+
+
+def _review_out(cons: dict, reason: str) -> None:
+    cons["decision"] = "ReviewedOut"
+    cons["reason"] = reason
 
 
 if __name__ == "__main__":
