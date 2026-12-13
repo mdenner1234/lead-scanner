@@ -177,6 +177,22 @@ def _rows(conn: kuzu.Connection, query: str, params: dict | None = None) -> list
     return out
 
 
+def read_log_nodes(conn: kuzu.Connection) -> dict[tuple[str, str], dict]:
+    """Every APPEND-ONLY log node, keyed by (label, primary-key), with its stored properties. The
+    physical `_id`/`_label` keys are dropped: `_id` is a storage offset that differs between two
+    separately built graphs, so comparing it would flag every node. Entity nodes (Company / Round /
+    Investor) are intentionally absent — they may accumulate the latest resolved view (ADR-0006). The
+    verifier's append-only check (ADR-0007) diffs this across two graphs; it lives here because the
+    builder owns the graph schema and the LOG_NODES set."""
+    out: dict[tuple[str, str], dict] = {}
+    for label in LOG_NODES:
+        key = "run_id" if label == "Run" else "id"
+        for row in _rows(conn, f"MATCH (n:{label}) RETURN n"):
+            props = {k: v for k, v in row[0].items() if not k.startswith("_")}
+            out[(label, props[key])] = props
+    return out
+
+
 def _num(value: object) -> float | None:
     """A finite number, or None for a genuinely absent value. A present-but-non-numeric value is a
     bug in validated input, so it raises rather than silently becoming null."""

@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # full history so a PR can diff committed runs against the base branch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -20,3 +22,12 @@ jobs:
         run: ruff check .
       - name: Test (the gate's discriminating tests must pass)
         run: pytest -q
+      - name: Append-only history check (a PR must not edit or delete a prior committed run)
+        if: github.event_name == 'pull_request'
+        run: |
+          base="origin/${{ github.base_ref }}"
+          if git diff --name-only "$base"...HEAD | grep -q '^data/runs/'; then
+            python -m verifier.verify --append-only "$base"
+          else
+            echo "no committed runs changed in this PR; skipping the append-only diff"
+          fi

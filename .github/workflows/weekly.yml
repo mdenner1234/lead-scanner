@@ -54,14 +54,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}   # the branch tip, which includes research's just-pushed commit
+          fetch-depth: 2                 # need HEAD^ for the append-only diff against the prior commit
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
       - run: pip install -e .
       - name: Verify (fail-closed)
-        # sort | tail -1 == newest by filename (ts prefix); mtimes are identical after a checkout
-        run: python -m verifier.verify --network "$(ls data/runs/*.json | sort | tail -1)"
+        # sort | tail -1 == newest by filename (ts prefix); mtimes are identical after a checkout.
+        # --append-only HEAD^ fails the build if this week's commit mutated or deleted a prior record.
+        run: python -m verifier.verify --network --append-only HEAD^ "$(ls data/runs/*.json | sort | tail -1)"
 
   # The graph is a DERIVED artifact (see .gitignore): rebuilt from ALL committed runs each week,
   # which is what makes cross-week append and domain dedup real. Then the latest run's Accepted
