@@ -1,61 +1,354 @@
 """
-Project a validated run-output JSON into the two downstream stores:
+Project validated run-output JSON into the two downstream stores:
 
   1. the Kuzu property graph  — APPEND-ONLY log + entity source of truth
-  2. the Baserow table        — human-browsable projection of current leads
+  2. the Baserow table        — human-browsable projection of current accepted leads
 
-Both are downstream of the same validated JSON. Neither writes to the other.
+The graph is a DERIVED, rebuildable artifact (see .gitignore): the committed source of truth is
+data/runs/*.json, replayed into the graph. So `rebuild()` replays every committed run in order into
+a fresh graph each time, which is what makes cross-week append and domain dedup real. Baserow is
+downstream of the same validated JSON; neither store writes to the other.
 
-APPEND-ONLY contract: log nodes (Run/SearchQuery/SearchResult/Source/Consideration) are
-only ever CREATEd, never updated or deleted. Entity nodes (Company/Investor/...) are
-MERGEd (upsert on canonical key) so the latest resolved view accumulates, but the history
-lives in the immutable Consideration/Round records that reference them.
+APPEND-ONLY contract, enforced by construction (ADR-0006):
+  * LOG nodes (Run / SearchQuery / SearchResult / Source / Consideration) are written with
+    `MERGE ... ON CREATE SET` and NO `ON MATCH` clause, so a node created by a prior run is matched
+    and left byte-identical — never updated, never deleted. Kuzu's MERGE cannot delete. A run is
+    written once: a duplicate run_id is refused, so a retried run can never graft onto an old one.
+  * ENTITY nodes (Company / Round / Investor) are MERGEd on their canonical key and may accumulate
+    the latest resolved view with `ON MATCH SET` (never blanking a known value with an empty one),
+    while the immutable Consideration/Round records keep the history. Company keys on its normalized
+    domain, so the same company resolves to ONE node across weeks and spellings.
 """
 from __future__ import annotations
 
+import gc
+import hashlib
 import json
+import os
+import shutil
 import sys
 from pathlib import Path
+
+import kuzu
+from jsonschema import Draft202012Validator
 
 from agent.tools import baserow
 
 ROOT = Path(__file__).resolve().parent.parent
 GRAPH_DIR = ROOT / "data" / "graph.kuzu"
+RUNS_DIR = ROOT / "data" / "runs"
+_SCHEMA = json.loads((ROOT / "schema" / "lead.schema.json").read_text(encoding="utf-8"))
+
+_NODE_DDL = [
+    "CREATE NODE TABLE IF NOT EXISTS Run(run_id STRING, started_at STRING, model STRING, config_hash STRING, PRIMARY KEY(run_id))",
+    "CREATE NODE TABLE IF NOT EXISTS SearchQuery(id STRING, query_id STRING, text STRING, lane STRING, issued_at STRING, PRIMARY KEY(id))",
+    "CREATE NODE TABLE IF NOT EXISTS SearchResult(id STRING, url STRING, title STRING, rank INT64, pursued BOOLEAN, skip_reason STRING, PRIMARY KEY(id))",
+    "CREATE NODE TABLE IF NOT EXISTS Source(id STRING, url STRING, fetched_at STRING, http_status INT64, content_hash STRING, excerpt STRING, PRIMARY KEY(id))",
+    "CREATE NODE TABLE IF NOT EXISTS Consideration(id STRING, run_id STRING, decision STRING, reason STRING, evidence_state STRING, fit_score DOUBLE, PRIMARY KEY(id))",
+    ("CREATE NODE TABLE IF NOT EXISTS Company(domain STRING, name STRING, country STRING, org_type STRING, website STRING, hq_state STRING, "
+     "design_gap STRING, ux_intensity STRING, company_scale STRING, business_phone STRING, contact_email STRING, aliases STRING[], PRIMARY KEY(domain))"),
+    "CREATE NODE TABLE IF NOT EXISTS Round(id STRING, stage STRING, amount_usd DOUBLE, amount_raw STRING, announced_date STRING, PRIMARY KEY(id))",
+    "CREATE NODE TABLE IF NOT EXISTS Investor(name STRING, PRIMARY KEY(name))",
+]
+_REL_DDL = [
+    "CREATE REL TABLE IF NOT EXISTS ISSUED(FROM Run TO SearchQuery)",
+    "CREATE REL TABLE IF NOT EXISTS RETURNED(FROM SearchQuery TO SearchResult)",
+    "CREATE REL TABLE IF NOT EXISTS POINTS_TO(FROM SearchResult TO Source)",
+    "CREATE REL TABLE IF NOT EXISTS PRODUCED(FROM Run TO Consideration)",
+    "CREATE REL TABLE IF NOT EXISTS ABOUT(FROM Consideration TO Company)",
+    "CREATE REL TABLE IF NOT EXISTS CITES(FROM Consideration TO Source)",
+    "CREATE REL TABLE IF NOT EXISTS RAISED(FROM Company TO Round)",
+    "CREATE REL TABLE IF NOT EXISTS LED_BY(FROM Round TO Investor)",
+    "CREATE REL TABLE IF NOT EXISTS HAS_PARTICIPANT(FROM Round TO Investor)",
+    "CREATE REL TABLE IF NOT EXISTS EVIDENCED_BY(FROM Round TO Source)",
+]
+
+# Log-node labels (the append-only set): written ON CREATE only, never ON MATCH.
+# A guard test asserts no log-node MERGE in this file carries an ON MATCH clause.
+LOG_NODES = ("Run", "SearchQuery", "SearchResult", "Source", "Consideration")
+
+# Company properties the graph stores, so the Baserow projection is rebuildable FROM the graph.
+_COMPANY_PROPS = ("name", "country", "org_type", "website", "hq_state",
+                  "design_gap", "ux_intensity", "company_scale", "business_phone", "contact_email")
 
 
-def build(run_output_path: Path) -> None:
-    data = json.loads(run_output_path.read_text(encoding="utf-8"))
-    _write_graph(data)        # append-only log + entity upserts
-    _project_baserow(data)    # current-leads projection
+def rebuild(runs_dir: Path = RUNS_DIR, graph_dir: Path = GRAPH_DIR, project_latest: bool = True) -> None:
+    """Replay every committed run, in order, into a FRESH graph (the derived-artifact model), then
+    project the latest run's accepted leads. Lexicographic filename order == chronological (ts prefix).
+
+    Atomic and fail-loud: every run is validated BEFORE anything is deleted, and the replay builds a
+    staging graph that is swapped in only if the whole replay succeeds — so one bad committed run fails
+    the build loudly and leaves the prior good graph untouched, never a half-written one."""
+    run_paths = sorted(Path(runs_dir).glob("*.json"))
+    datas = [_load_validated(path) for path in run_paths]   # validate ALL first (schema); raises before any write
+    if not datas:
+        return
+    staging = Path(str(graph_dir) + ".rebuilding")
+    _remove_graph(staging)
+    try:
+        for data in datas:
+            write_graph(data, staging)                       # a structural raise here aborts the swap
+    except BaseException:
+        _remove_graph(staging)
+        raise
+    gc.collect()                                             # release Kuzu's file handle before the swap
+    _swap_graph(staging, graph_dir)
+    if project_latest:
+        _project_baserow(datas[-1])
 
 
-def _write_graph(data: dict) -> None:
-    """MERGE entity nodes; CREATE (never update) log nodes and their edges.
+def _graph_paths(path: Path) -> list[Path]:
+    """A Kuzu DB is a single file plus a transient .wal sidecar (not a directory)."""
+    p = Path(path)
+    return [p, Path(str(p) + ".wal")]
 
-    Sketch (Cypher-ish, via kuzu):
-      CREATE (:Run {run_id, started_at, model, config_hash})
-      for q in queries:        CREATE (:SearchQuery)-[:ISSUED from Run]; CREATE (:SearchResult)-[:RETURNED]
-      for s in sources:        CREATE (:Source {url, fetched_at, content_hash, excerpt})
-      for c in considerations:
-          MERGE (co:Company {domain})            # entity upsert + alias accumulation
-          CREATE (:Consideration {decision, reason, evidence_state, fit_score})
-                 -[:ABOUT]->(co), -[:PRODUCED from Run], -[:CITES]->(Source)
-          if c.round: MERGE (:Round) <-[:RAISED]- (co); (Round)-[:LED_BY]->(:Investor); (Round)-[:EVIDENCED_BY]->(:Source)
-    """
-    raise NotImplementedError("kuzu connection + the MERGE/CREATE statements above")
+
+def _remove_graph(path: Path) -> None:
+    for f in _graph_paths(path):
+        if f.is_dir():
+            shutil.rmtree(f)
+        elif f.exists():
+            f.unlink()
+
+
+def _swap_graph(staging: Path, graph_dir: Path) -> None:
+    _remove_graph(graph_dir)
+    os.replace(staging, graph_dir)
+    wal = Path(str(staging) + ".wal")
+    if wal.exists():
+        os.replace(wal, Path(str(graph_dir) + ".wal"))
+
+
+def build(run_output_path: Path, graph_dir: Path | None = None, project: bool = True) -> None:
+    """Append one validated run to the graph and (optionally) project its accepted leads."""
+    data = _load_validated(run_output_path)
+    write_graph(data, graph_dir or GRAPH_DIR)
+    if project:
+        _project_baserow(data)
+
+
+def _load_validated(path: Path) -> dict:
+    """Read and schema-validate a run-output file. Invariant 3: the builder trusts only validated
+    JSON, so it re-validates at the boundary rather than relying on an upstream caller's discipline."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    errors = sorted(Draft202012Validator(_SCHEMA).iter_errors(data), key=lambda e: list(e.path))
+    if errors:
+        raise ValueError(f"{path}: run-output failed schema validation: {errors[0].message}")
+    return data
+
+
+def write_graph(data: dict, graph_dir: Path) -> None:
+    """MERGE entity nodes; append (never update) log nodes and their edges."""
+    conn = kuzu.Connection(kuzu.Database(str(graph_dir)))
+    for ddl in _NODE_DDL + _REL_DDL:
+        conn.execute(ddl)
+    _write_run(conn, data)
+
+
+def _s(value: object) -> str:
+    return "" if value is None else str(value)
+
+
+def _norm_domain(domain: object) -> str:
+    """Canonical company identity key: lowercase, no scheme, no leading www., no trailing dot/slash.
+    So acme.com, A.com, www.acme.com and https://acme.com/ all resolve to one Company node."""
+    d = _s(domain).strip().lower()
+    d = d.removeprefix("https://").removeprefix("http://")
+    d = d.split("/")[0].split("?")[0].split("#")[0]   # drop path, query, fragment
+    if "@" in d:
+        d = d.rsplit("@", 1)[1]                        # drop userinfo
+    d = d.split(":")[0]                                # drop port
+    d = d.removeprefix("www.").rstrip(".")
+    if not d:
+        raise ValueError(f"empty or invalid company domain: {domain!r}")
+    return d
+
+
+def _rid(*parts: object) -> str:
+    """A deterministic single-column key for a composite-identity node (full digest, no truncation)."""
+    return hashlib.sha1("\x1f".join("" if p is None else str(p) for p in parts).encode()).hexdigest()
+
+
+def _rows(conn: kuzu.Connection, query: str, params: dict | None = None) -> list:
+    result = conn.execute(query, params) if params else conn.execute(query)
+    out = []
+    while result.has_next():
+        out.append(result.get_next())
+    return out
+
+
+def _num(value: object) -> float | None:
+    """A finite number, or None for a genuinely absent value. A present-but-non-numeric value is a
+    bug in validated input, so it raises rather than silently becoming null."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"expected a number or null, got {value!r}")  # noqa: TRY004 - validated-input value error, not a caller type bug
+    return float(value)
+
+
+def _write_run(conn: kuzu.Connection, data: dict) -> None:
+    run = data["run"]
+    run_id = run["run_id"]
+    if _rows(conn, "MATCH (r:Run {run_id:$id}) RETURN r.run_id", {"id": run_id}):
+        raise ValueError(f"run_id already in graph (a run is written once): {run_id}")
+    conn.execute(
+        "MERGE (r:Run {run_id:$id}) ON CREATE SET r.started_at=$s, r.model=$m, r.config_hash=$h",
+        {"id": run_id, "s": _s(run.get("started_at")), "m": _s(run.get("model")), "h": _s(run.get("config_hash"))},
+    )
+
+    url_to_source: dict[str, str] = {}
+    for s in data.get("sources", []):
+        sid = _rid(s["url"], s["fetched_at"])
+        conn.execute(
+            "MERGE (x:Source {id:$id}) ON CREATE SET x.url=$u, x.fetched_at=$f, x.http_status=$st, "
+            "x.content_hash=$ch, x.excerpt=$ex",
+            {"id": sid, "u": s["url"], "f": s["fetched_at"], "st": int(s.get("http_status") or 0),
+             "ch": _s(s.get("content_hash")), "ex": _s(s.get("excerpt"))},
+        )
+        url_to_source.setdefault(s["url"], sid)
+
+    for q in data.get("queries", []):
+        qid = q["query_id"]
+        # SCOPE the search-node ids by run: a query_id is stable across weeks (sha1 of lane+text), so
+        # without this a later run would match the prior week's node and silently drop its own text,
+        # rank, pursued and issued_at. Each run's search is its own immutable log record.
+        sqid = _rid(run_id, qid)
+        conn.execute(
+            "MERGE (x:SearchQuery {id:$id}) ON CREATE SET x.query_id=$qid, x.text=$t, x.lane=$l, x.issued_at=$i",
+            {"id": sqid, "qid": qid, "t": _s(q.get("text")), "l": _s(q.get("lane")), "i": _s(q.get("issued_at"))},
+        )
+        conn.execute("MATCH (r:Run {run_id:$r}),(q:SearchQuery {id:$q}) MERGE (r)-[:ISSUED]->(q)",
+                     {"r": run_id, "q": sqid})
+        for res in q.get("results", []):
+            rrid = _rid(run_id, qid, res["url"])
+            conn.execute(
+                "MERGE (x:SearchResult {id:$id}) ON CREATE SET x.url=$u, x.title=$t, x.rank=$rk, "
+                "x.pursued=$p, x.skip_reason=$sr",
+                {"id": rrid, "u": res["url"], "t": _s(res.get("title")), "rk": int(res.get("rank") or 0),
+                 "p": bool(res.get("pursued")), "sr": _s(res.get("skip_reason"))},
+            )
+            conn.execute("MATCH (q:SearchQuery {id:$q}),(x:SearchResult {id:$id}) MERGE (q)-[:RETURNED]->(x)",
+                         {"q": sqid, "id": rrid})
+            if res.get("pursued") and res["url"] in url_to_source:
+                conn.execute("MATCH (x:SearchResult {id:$id}),(s:Source {id:$sid}) MERGE (x)-[:POINTS_TO]->(s)",
+                             {"id": rrid, "sid": url_to_source[res["url"]]})
+
+    seen_domains: set[str] = set()
+    for cons in data.get("considerations", []):
+        domain = _norm_domain(cons["company"]["domain"])
+        if domain in seen_domains:
+            raise ValueError(f"two considerations for one domain in a single run: {domain}")
+        seen_domains.add(domain)
+        _merge_company(conn, cons["company"], domain)
+        cid = _rid(run_id, domain)
+        conn.execute(
+            "MERGE (x:Consideration {id:$id}) ON CREATE SET x.run_id=$r, x.decision=$d, x.reason=$rs, "
+            "x.evidence_state=$es, x.fit_score=$fs",
+            {"id": cid, "r": run_id, "d": cons["decision"], "rs": cons["reason"],
+             "es": cons["evidence_state"], "fs": _num(cons.get("fit_score"))},
+        )
+        conn.execute("MATCH (r:Run {run_id:$r}),(x:Consideration {id:$id}) MERGE (r)-[:PRODUCED]->(x)",
+                     {"r": run_id, "id": cid})
+        conn.execute("MATCH (x:Consideration {id:$id}),(c:Company {domain:$d}) MERGE (x)-[:ABOUT]->(c)",
+                     {"id": cid, "d": domain})
+        for url in cons.get("cites", []):
+            if url in url_to_source:
+                conn.execute("MATCH (x:Consideration {id:$id}),(s:Source {id:$sid}) MERGE (x)-[:CITES]->(s)",
+                             {"id": cid, "sid": url_to_source[url]})
+        if cons.get("round"):
+            _merge_round(conn, domain, cons["round"], url_to_source)
+
+
+def _merge_company(conn: kuzu.Connection, co: dict, domain: str) -> None:
+    """Entity upsert keyed on the normalized DOMAIN. On match, a non-empty incoming value updates the
+    node but a blank one never overwrites a known value; names (and any variant domain) accumulate
+    into `aliases`, which powers dedup across spellings."""
+    cols = ", ".join(f"c.{p}" for p in _COMPANY_PROPS)
+    existing = _rows(conn, f"MATCH (c:Company {{domain:$d}}) RETURN {cols}, c.aliases", {"d": domain})
+    prior = existing[0] if existing else [None] * (len(_COMPANY_PROPS) + 1)
+    props = {p: (_s(co.get(p)) or _s(prior[i])) for i, p in enumerate(_COMPANY_PROPS)}
+
+    prior_aliases = set(prior[-1]) if prior[-1] else set()
+    variants = {props["name"]} | ({_s(co.get("domain")).strip().lower()} if _s(co.get("domain")).strip().lower() != domain else set())
+    aliases = sorted(prior_aliases | {a for a in variants if a})
+
+    sets = ", ".join(f"c.{p}=${p}" for p in _COMPANY_PROPS) + ", c.aliases=$aliases"
+    conn.execute(
+        f"MERGE (c:Company {{domain:$d}}) ON CREATE SET {sets} ON MATCH SET {sets}",
+        {"d": domain, "aliases": aliases, **props},
+    )
+
+
+def _merge_round(conn: kuzu.Connection, domain: str, rnd: dict, url_to_source: dict[str, str]) -> None:
+    rid = _rid(domain, rnd.get("stage"), rnd.get("announced_date"))
+    amount = _num(rnd.get("amount_usd"))
+    raw = _s(rnd.get("amount_raw"))
+    prior = _rows(conn, "MATCH (x:Round {id:$id}) RETURN x.amount_usd, x.amount_raw", {"id": rid})
+    if prior:                                             # a later week may correct the amount, but a
+        amount = amount if amount is not None else prior[0][0]  # blank must never wipe a known one
+        raw = raw or _s(prior[0][1])
+    conn.execute(
+        "MERGE (x:Round {id:$id}) ON CREATE SET x.stage=$s, x.amount_usd=$a, x.amount_raw=$ar, x.announced_date=$d "
+        "ON MATCH SET x.amount_usd=$a, x.amount_raw=$ar",
+        {"id": rid, "s": _s(rnd.get("stage")), "a": amount, "ar": raw, "d": _s(rnd.get("announced_date"))},
+    )
+    conn.execute("MATCH (c:Company {domain:$d}),(x:Round {id:$id}) MERGE (c)-[:RAISED]->(x)", {"d": domain, "id": rid})
+    if rnd.get("lead_investor"):
+        conn.execute("MERGE (i:Investor {name:$n})", {"n": rnd["lead_investor"]})
+        conn.execute("MATCH (x:Round {id:$id}),(i:Investor {name:$n}) MERGE (x)-[:LED_BY]->(i)",
+                     {"id": rid, "n": rnd["lead_investor"]})
+    for participant in rnd.get("participants") or []:
+        if participant:
+            conn.execute("MERGE (i:Investor {name:$n})", {"n": participant})
+            conn.execute("MATCH (x:Round {id:$id}),(i:Investor {name:$n}) MERGE (x)-[:HAS_PARTICIPANT]->(i)",
+                         {"id": rid, "n": participant})
+    ev = rnd.get("evidence_url")
+    if ev and ev in url_to_source:
+        conn.execute("MATCH (x:Round {id:$id}),(s:Source {id:$sid}) MERGE (x)-[:EVIDENCED_BY]->(s)",
+                     {"id": rid, "sid": url_to_source[ev]})
 
 
 def _project_baserow(data: dict) -> None:
     """Upsert one Baserow row per Accepted company (the browsable current-leads view)."""
     for c in data["considerations"]:
-        if c["decision"] != "Accepted":
-            continue
-        baserow.upsert_lead(_to_row(c))
+        if c["decision"] == "Accepted":
+            baserow.upsert_lead(_to_row(c))
 
 
 def _to_row(consideration: dict) -> dict:
-    raise NotImplementedError("map a Consideration -> Baserow field dict")
+    """Map an Accepted Consideration to the Baserow field dict. The normalized Domain is the upsert
+    key (a company's identity; a rename must not create a second row). None-valued fields are dropped
+    so a re-run never blanks an operator's manual edit. Every field here is stored in the graph too,
+    so the projection stays rebuildable FROM the graph (ADR-0006)."""
+    co = consideration["company"]
+    rnd = consideration.get("round") or {}
+    row = {
+        "Company": co.get("name"),
+        "Domain": _norm_domain(co.get("domain")),
+        "Website": co.get("website"),
+        "Org Type": co.get("org_type"),
+        "Country": co.get("country"),
+        "HQ State": co.get("hq_state"),
+        "Stage": rnd.get("stage"),
+        "Amount (USD)": rnd.get("amount_usd"),
+        "Amount (raw)": rnd.get("amount_raw"),
+        "Announced": rnd.get("announced_date"),
+        "Lead Investor": rnd.get("lead_investor"),
+        "Design Gap": co.get("design_gap"),
+        "UX Intensity": co.get("ux_intensity"),
+        "Company Scale": co.get("company_scale"),
+        "Fit Score": consideration.get("fit_score"),
+        "Business Phone": co.get("business_phone"),
+        "Contact Email": co.get("contact_email"),
+        "Evidence URL": (consideration.get("cites") or [None])[0],
+        "Reason": consideration.get("reason"),
+    }
+    return {k: v for k, v in row.items() if v is not None and v != ""}
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]))
+    if len(sys.argv) > 1:
+        build(Path(sys.argv[1]))        # one named run
+    else:
+        rebuild()                        # replay all committed runs + project the latest

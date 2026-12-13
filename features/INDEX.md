@@ -24,3 +24,6 @@ unit tests (see `.github/workflows/ci.yml`), so they block merge.
 | model | A qualifying US for-profit with a verbatim receipt is accepted | api-consumer | happy | functional | high |
 | model | A qualifying US nonprofit above the threshold is accepted | api-consumer | happy | functional | high |
 | model | A considered-but-passed company still gets one decision record | api-consumer | happy | functional | medium |
+| builder | A second weekly run keeps the first run's records | api-consumer | happy | reliability | high |
+| builder | Two spellings of one company resolve to a single node | api-consumer | boundary | functional | high |
+| builder | An accepted lead becomes exactly one Baserow row on a re-run | api-consumer | happy | functional | high |

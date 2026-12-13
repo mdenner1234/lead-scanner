@@ -77,8 +77,8 @@
             "required": ["name", "domain", "country", "org_type"],
             "additionalProperties": false,
             "properties": {
-              "name": {"type": "string"},
-              "domain": {"type": "string"},
+              "name": {"type": "string", "minLength": 1},
+              "domain": {"type": "string", "minLength": 1},
               "aliases": {"type": "array", "items": {"type": "string"}},
               "country": {"type": "string"},
               "hq_state": {"type": ["string", "null"]},
