@@ -26,6 +26,7 @@ import gc
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -345,6 +346,15 @@ def _merge_round(conn: kuzu.Connection, key: str, rnd: dict, url_to_source: dict
 # and the model's free-form value would 400 if it did not match an option exactly.
 _ORG_TYPE_TO_SELECT = {"for-profit": "For-profit", "nonprofit": "Nonprofit"}
 _DECISION_TO_STATUS = {"Accepted": "Accepted", "ReviewedOut": "Reviewed Out"}
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _iso_date_or_none(value) -> str | None:
+    """A Baserow date column 400s on a non-ISO string, and the schema's "format": date is annotation-only
+    (not asserted — verify.py builds the validator with no format_checker), so a committed run can carry a
+    free-form announced_date like "late 2026". Send it only when it is a bare ISO date; otherwise drop it
+    (the date still lives in the graph and in the Funding Evidence receipt) rather than break the row."""
+    return value if isinstance(value, str) and _ISO_DATE.match(value) else None
 
 
 def _project_baserow(data: dict) -> None:
@@ -387,7 +397,7 @@ def _to_row(consideration: dict) -> dict:
         "Country": co.get("country"),                         # canonical "United States" matches the option
         "Funding Stage": rnd.get("stage"),
         "Funding Amount": rnd.get("amount_raw"),              # the verbatim amount (a text column)
-        "Funding Round Date": rnd.get("announced_date"),
+        "Funding Round Date": _iso_date_or_none(rnd.get("announced_date")),
         "Lead Investor / Top Funder": rnd.get("lead_investor"),
         "Funding Evidence (Receipt)": rnd.get("evidence_quote"),   # the verbatim funding sentence
         "Evidence State": consideration.get("evidence_state"),

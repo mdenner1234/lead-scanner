@@ -63,6 +63,15 @@ reports success.**
    the model's free-form state value would 400 whenever it did not match an option exactly. Rather than ship
    a value that can break the row, it is dropped. (A future change can normalize to the option set.)
 
+4b. **A non-ISO funding date is dropped, not sent (type-strict column guard).** `announced_date` carries
+   `"format": "date"` in the schema, but validation is built as `Draft202012Validator(SCHEMA)` with **no
+   format_checker** (`verify.py`, `build.py`), so `format` is annotation-only and a committed run can hold a
+   free-form date (`"late 2026"`). A Baserow date column 400s on that. `_to_row` sends `Funding Round Date`
+   only when the value is a bare ISO date (`_iso_date_or_none`); otherwise it drops it (the date still lives
+   in the graph and in `Funding Evidence (Receipt)`). This closes the last type-strict 400 vector I could
+   identify by inspection. `observed`: the current accepted lead has `announced_date: null` (dropped), so the
+   date column is not the live failure — this guard is for the latent case a future non-ISO date would hit.
+
 5. **The projection is resilient per row, and fails loud only on a systemic break.** `_project_baserow`
    upserts each Accepted lead in its own `try`; a `RuntimeError` from one lead (a 4xx/5xx on a single
    value) is logged to stderr and skipped, so one odd lead never aborts the projection of the rest. A

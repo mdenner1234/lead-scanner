@@ -162,6 +162,18 @@ def test_to_row_uses_the_real_table_field_names_and_option_values():
     assert "Evidence URL" not in row and "Amount (USD)" not in row          # old phantom columns are gone
 
 
+def test_to_row_drops_a_non_iso_funding_date_instead_of_400ing_the_date_column():
+    """announced_date's "format": date is annotation-only (not asserted in validation), so a committed run
+    can carry a free-form date. A Baserow date column 400s on that, so _to_row sends it only when it is a
+    bare ISO date and otherwise drops it, keeping the row valid (ADR-0022)."""
+    from builder import build
+
+    base = {"decision": "Accepted", "cites": [], "company": {"name": "X", "country": "United States"}}
+    assert build._to_row({**base, "round": {"announced_date": "2026-12-01"}})["Funding Round Date"] == "2026-12-01"
+    assert "Funding Round Date" not in build._to_row({**base, "round": {"announced_date": "late 2026"}})
+    assert "Funding Round Date" not in build._to_row({**base, "round": {"announced_date": "2026-12"}})
+
+
 def test_projection_folds_two_accepted_outlets_of_one_company_to_one_row(monkeypatch):
     """One company covered by two outlets in one run must project ONE row, the same folded record the graph
     is built from — the projection reads through considerations.fold, not the raw list (ADR-0021)."""
