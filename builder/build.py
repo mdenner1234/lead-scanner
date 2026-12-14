@@ -47,7 +47,7 @@ _NODE_DDL = [
     "CREATE NODE TABLE IF NOT EXISTS SearchQuery(id STRING, query_id STRING, text STRING, lane STRING, issued_at STRING, PRIMARY KEY(id))",
     "CREATE NODE TABLE IF NOT EXISTS SearchResult(id STRING, url STRING, title STRING, rank INT64, pursued BOOLEAN, skip_reason STRING, PRIMARY KEY(id))",
     "CREATE NODE TABLE IF NOT EXISTS Source(id STRING, url STRING, fetched_at STRING, http_status INT64, content_hash STRING, excerpt STRING, PRIMARY KEY(id))",
-    "CREATE NODE TABLE IF NOT EXISTS Consideration(id STRING, run_id STRING, decision STRING, reason STRING, evidence_state STRING, fit_score DOUBLE, PRIMARY KEY(id))",
+    "CREATE NODE TABLE IF NOT EXISTS Consideration(id STRING, run_id STRING, decision STRING, reason STRING, evidence_state STRING, fit_score DOUBLE, fit_breakdown STRING, industry STRING, PRIMARY KEY(id))",
     ("CREATE NODE TABLE IF NOT EXISTS Company(key STRING, domain STRING, name STRING, country STRING, org_type STRING, website STRING, hq_state STRING, "
      "design_gap STRING, ux_intensity STRING, company_scale STRING, business_phone STRING, contact_email STRING, aliases STRING[], PRIMARY KEY(key))"),
     "CREATE NODE TABLE IF NOT EXISTS Round(id STRING, stage STRING, amount_usd DOUBLE, amount_raw STRING, announced_date STRING, PRIMARY KEY(id))",
@@ -272,9 +272,10 @@ def _write_run(conn: kuzu.Connection, data: dict) -> None:
         cid = _rid(run_id, key)
         conn.execute(
             "MERGE (x:Consideration {id:$id}) ON CREATE SET x.run_id=$r, x.decision=$d, x.reason=$rs, "
-            "x.evidence_state=$es, x.fit_score=$fs",
+            "x.evidence_state=$es, x.fit_score=$fs, x.fit_breakdown=$fb, x.industry=$ind",
             {"id": cid, "r": run_id, "d": cons["decision"], "rs": cons["reason"],
-             "es": cons["evidence_state"], "fs": _num(cons.get("fit_score"))},
+             "es": cons["evidence_state"], "fs": _num(cons.get("fit_score")),
+             "fb": cons.get("fit_breakdown"), "ind": cons.get("industry")},
         )
         conn.execute("MATCH (r:Run {run_id:$r}),(x:Consideration {id:$id}) MERGE (r)-[:PRODUCED]->(x)",
                      {"r": run_id, "id": cid})
@@ -341,12 +342,31 @@ def _merge_round(conn: kuzu.Connection, key: str, rnd: dict, url_to_source: dict
 
 # The single-select Baserow columns whose stored option text differs from our schema's enum value.
 # Every other single-select (Country, Funding Stage, Evidence State, Design Gap Signal, Product UX
-# Intensity, Company Scale) already uses the exact option text our schema emits, so it maps straight
-# through. HQ state is deliberately NOT projected: the table's "State (US — HQ)" is a 50-option select
-# and the model's free-form value would 400 if it did not match an option exactly.
+# Intensity, Company Scale) already uses the exact option text our schema emits, so it maps straight through.
 _ORG_TYPE_TO_SELECT = {"for-profit": "For-profit", "nonprofit": "Nonprofit"}
 _DECISION_TO_STATUS = {"Accepted": "Accepted", "ReviewedOut": "Reviewed Out"}
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+# Wide single-selects the model fills with a value that may not match an option. Sending an unknown option
+# 400s the row, so these are projected ONLY when the value is in the table's option set; otherwise dropped
+# (the fact still lives in the graph). Both sets mirror the live table (get_table_schema, table 1376362,
+# 2026-12-14); an option added in Baserow is dropped here until the set is updated — safe degradation, not a
+# 400 (ADR-0024).
+_US_STATES = {
+    "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
+    "District of Columbia", "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa",
+    "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota",
+    "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico",
+    "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania",
+    "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont", "Virginia",
+    "Washington", "West Virginia", "Wisconsin", "Wyoming",
+}
+_INDUSTRY_OPTIONS = {
+    "Healthtech", "Fintech", "Cybersecurity", "Edtech", "AI Research / Data", "Robotics / Infrastructure",
+    "Nonprofit — Edtech", "Medtech", "Insurtech", "Payments", "Wealthtech", "Devtools", "AI SaaS",
+    "Energy / Climate", "Logistics / Supply Chain", "Proptech", "Martech", "Retail-tech", "Vertical SaaS",
+    "HRtech", "Media", "Govtech", "Legaltech", "Nonprofit — Social Impact",
+}
 
 
 def _iso_date_or_none(value) -> str | None:
@@ -355,6 +375,13 @@ def _iso_date_or_none(value) -> str | None:
     free-form announced_date like "late 2026". Send it only when it is a bare ISO date; otherwise drop it
     (the date still lives in the graph and in the Funding Evidence receipt) rather than break the row."""
     return value if isinstance(value, str) and _ISO_DATE.match(value) else None
+
+
+def _select_or_none(value, options: set) -> str | None:
+    """A Baserow single-select 400s on a value that is not one of its options. For the wide, model-filled
+    selects (HQ state, industry) the value may not match, so project it only when it is a known option;
+    otherwise drop it (the fact stays in the graph) rather than break the row (ADR-0024)."""
+    return value if value in options else None
 
 
 def _project_baserow(data: dict) -> None:
@@ -372,7 +399,7 @@ def _project_baserow(data: dict) -> None:
     for c in accepted:
         name = c["company"].get("name")
         try:
-            baserow.upsert_lead(_to_row(c))
+            baserow.upsert_lead(_to_row(c, data.get("run")))
         except RuntimeError as exc:                           # a per-lead API rejection (4xx/5xx): isolate it
             failures.append(f"{name}: {exc}")
             print(f"  projection: skipped {name!r} ({exc})", file=sys.stderr)
@@ -380,21 +407,27 @@ def _project_baserow(data: dict) -> None:
         raise RuntimeError(f"Baserow projection failed for ALL {len(accepted)} leads (systemic): {failures[:3]}")
 
 
-def _to_row(consideration: dict) -> dict:
+def _to_row(consideration: dict, run: dict | None = None) -> dict:
     """Map a Consideration to the 'Scanned Leads' Baserow row, using the table's ACTUAL field names and
-    single-select option text (ADR-0022). The Company name is the upsert key (the identity; a re-run must
-    not create a second row — ADR-0020). Formula columns (Unique ID, Fit Score, Fit Score %) are NOT
-    written — Baserow computes them. None/empty fields are dropped so a re-run never blanks an operator's
-    manual edit."""
+    single-select option text (ADR-0022/0024). The Company name is the upsert key (the identity; a re-run
+    must not create a second row — ADR-0020). Formula columns (Unique ID, Fit Score, Fit Score %) are NOT
+    written — Baserow owns those derivations (so the run's own fit_score, a different 0-100 scale, is
+    deliberately not sent; the agent's fit *reasoning* goes to Limitations instead). None/empty fields are
+    dropped so a re-run never blanks an operator's manual edit."""
+    run = run or {}
     co = consideration["company"]
     rnd = consideration.get("round") or {}
     row = {
         "Company": co.get("name"),
         "Status": _DECISION_TO_STATUS.get(consideration.get("decision")),
+        "Week Of": _iso_date_or_none((run.get("started_at") or "")[:10]),   # the run's date, so leads sort by week
+        "Scan ID": run.get("run_id"),                         # ties this lead to its run (and its step-log)
         "Domain": _norm_domain(co.get("domain")),             # optional attribute; dropped when absent
         "Website": co.get("website"),
         "Org Type": _ORG_TYPE_TO_SELECT.get(co.get("org_type")),   # schema "for-profit" -> option "For-profit"
         "Country": co.get("country"),                         # canonical "United States" matches the option
+        "Industry": _select_or_none(consideration.get("industry"), _INDUSTRY_OPTIONS),   # consideration-level, not company (schema)
+        "State (US — HQ)": _select_or_none(co.get("hq_state"), _US_STATES),
         "Funding Stage": rnd.get("stage"),
         "Funding Amount": rnd.get("amount_raw"),              # the verbatim amount (a text column)
         "Funding Round Date": _iso_date_or_none(rnd.get("announced_date")),
@@ -407,6 +440,8 @@ def _to_row(consideration: dict) -> dict:
         "Company Scale": co.get("company_scale"),
         "Business Phone (verified, no cell)": co.get("business_phone"),
         "Company Contact Email": co.get("contact_email"),
+        "Notes": consideration.get("reason"),                 # the accept/review rationale the agent recorded
+        "Limitations / Not Verified": consideration.get("fit_breakdown"),   # the agent's fit caveats/gaps
     }
     return {k: v for k, v in row.items() if v is not None and v != ""}
 

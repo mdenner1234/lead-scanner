@@ -56,6 +56,17 @@ def test_second_run_keeps_the_first_runs_log_nodes(tmp_path):
     assert {row[0] for row in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}
 
 
+def test_consideration_node_stores_fit_breakdown_and_industry(tmp_path):
+    """The graph keeps a COMPLETE record of each consideration: fit_breakdown and industry (both projected to
+    Baserow) are stored on the Consideration node, so the projection is rebuildable from the graph (ADR-0024,
+    Finding 3). A write that dropped them would leave the graph less complete than Baserow."""
+    g = tmp_path / "g"
+    c = {**_cons(name="Applied Carbon"), "fit_breakdown": "weak UX surface", "industry": "Energy / Climate"}
+    build.write_graph(_run("r1", [c]), g)
+    rows = _read(g, "MATCH (x:Consideration) RETURN x.fit_breakdown, x.industry")
+    assert rows == [["weak UX surface", "Energy / Climate"]]
+
+
 def test_prior_log_node_is_immutable(tmp_path):
     g = tmp_path / "g"
     src = {"url": "https://acme.com/news", "fetched_at": "2026-12-12T00:00:00+00:00",

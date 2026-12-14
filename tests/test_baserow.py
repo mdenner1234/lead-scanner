@@ -162,6 +162,33 @@ def test_to_row_uses_the_real_table_field_names_and_option_values():
     assert "Evidence URL" not in row and "Amount (USD)" not in row          # old phantom columns are gone
 
 
+def test_to_row_maps_run_context_state_industry_and_rationale(monkeypatch):
+    """The projection fills the columns the agent already produces but the first mapping skipped (ADR-0024):
+    run date -> Week Of, run id -> Scan ID, hq_state -> State, industry -> Industry, reason -> Notes,
+    fit_breakdown -> Limitations. Wide selects are option-guarded so an off-list value drops, never 400s."""
+    from builder import build
+
+    row = build._to_row(
+        {"decision": "Accepted", "cites": [], "reason": "why accepted", "fit_breakdown": "weak UX surface",
+         "industry": "Energy / Climate",                      # industry is CONSIDERATION-level, not company (schema)
+         "company": {"name": "Applied Carbon", "country": "United States", "hq_state": "Texas"}},
+        {"run_id": "20261214-185921", "started_at": "2026-12-14T18:59:21Z"},
+    )
+    assert row["Week Of"] == "2026-12-14" and row["Scan ID"] == "20261214-185921"
+    assert row["State (US — HQ)"] == "Texas"                   # a real option, projected
+    assert row["Industry"] == "Energy / Climate"
+    assert row["Notes"] == "why accepted" and row["Limitations / Not Verified"] == "weak UX surface"
+
+    # An off-list state / industry is DROPPED (safe degradation), not sent (which would 400 the row).
+    off = build._to_row({"decision": "Accepted", "cites": [], "industry": "Underwater Basket Weaving",
+                         "company": {"name": "X", "hq_state": "Puerto Rico"}})
+    assert "State (US — HQ)" not in off and "Industry" not in off
+
+    # The run's own fit_score is a different scale and is NOT written (Baserow owns the Fit Score formula).
+    assert "Fit Score" not in build._to_row(
+        {"decision": "Accepted", "fit_score": 70, "cites": [], "company": {"name": "Y"}})
+
+
 def test_to_row_drops_a_non_iso_funding_date_instead_of_400ing_the_date_column():
     """announced_date's "format": date is annotation-only (not asserted in validation), so a committed run
     can carry a free-form date. A Baserow date column 400s on that, so _to_row sends it only when it is a
