@@ -206,6 +206,53 @@ def test_rebuild_is_repeatable_and_atomic(tmp_path):
     assert {r[0] for r in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}  # unchanged
 
 
+def test_field_log_records_field_action_and_result_per_field(tmp_path):
+    """The per-field population log (ADR-0025): for each accepted lead's target field, the field, the action,
+    and the result — success (populated), or failure with WHY (no value, or produced-but-dropped-invalid)."""
+    cons = _cons(name="Acme", decision="Accepted",
+                 round={"stage": "Series A", "amount_raw": "$5M", "announced_date": "not-a-date",
+                        "lead_investor": "TO VC"})
+    cons["industry"] = "No Such Industry"                      # consideration-level, and not a valid option
+    data = _run("20261212-000000", [cons, _cons(name="Beta", decision="ReviewedOut")])
+    rows = build._to_log_rows(data)
+    by = {(r["Company"], r["Field"]): r for r in rows}
+
+    assert {r["Company"] for r in rows} == {"Acme"}            # ReviewedOut lead is not projected, so not logged
+    assert by[("Acme", "Company")]["Result"] == "success" and by[("Acme", "Company")]["Detail"] == "Acme"
+    assert by[("Acme", "Lead Investor / Top Funder")]["Detail"] == "TO VC"   # the value is visible for audit
+    # a field the agent never produced -> failure, said plainly
+    assert by[("Acme", "Website")]["Result"] == "failure"
+    assert by[("Acme", "Website")]["Detail"] == "no value produced by the agent"
+    # produced but dropped as invalid -> failure WITH the drop reason, never a silent empty
+    assert by[("Acme", "Funding Round Date")]["Result"] == "failure"
+    assert "rejected by validate ISO date" in by[("Acme", "Funding Round Date")]["Detail"]
+    assert "rejected by select from Industry options" in by[("Acme", "Industry")]["Detail"]
+    assert [r["Step"] for r in rows] == list(range(1, len(rows) + 1))   # 1-based monotonic index
+
+
+def test_field_log_never_echoes_contact_pii_values(tmp_path):
+    """The log records only whether contact PII populated, never the value — so the Scanned Leads row stays
+    the single PII store and the Log is not a second one needing its own erasure path (ADR-0025 Finding 1)."""
+    cons = _cons(name="Acme", decision="Accepted",
+                 business_phone="+1-512-555-0100", contact_email="ceo@acme.com")
+    rows = build._to_log_rows(_run("r1", [cons]))
+    by = {r["Field"]: r for r in rows}
+    assert by["Business Phone (verified, no cell)"]["Result"] == "success"
+    assert by["Business Phone (verified, no cell)"]["Detail"] == "populated"   # value NOT echoed
+    assert by["Company Contact Email"]["Detail"] == "populated"
+    assert not any("555-0100" in (r["Detail"] or "") or "ceo@acme.com" in (r["Detail"] or "") for r in rows)
+
+
+def test_field_log_and_projected_row_share_one_source_so_they_cannot_drift():
+    """Every field the log marks success is exactly a key in the projected row — _field_specs is the one
+    source for both, so the audit log can never claim a field the row did not actually write (ADR-0025)."""
+    cons = _cons(name="Acme", decision="Accepted", round={"stage": "Series A", "lead_investor": "TO VC"})
+    run = {"run_id": "r1", "started_at": "2026-12-12T00:00:00+00:00"}
+    row = build._to_row(cons, run)
+    log = build._to_log_rows({"run": run, "considerations": [cons]})
+    assert {r["Field"] for r in log if r["Result"] == "success"} == set(row.keys())
+
+
 def test_log_nodes_are_never_mutated():
     """Static mutation guard: no string literal that names a log node may carry a mutating clause
     (ON MATCH / DELETE / DETACH), and every log node has a create-only MERGE. Discriminating: adding

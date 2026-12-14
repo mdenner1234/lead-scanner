@@ -70,3 +70,4 @@ scope:
 baserow:
   database_id: 889292
   table_id: 1376362                    # projection target (current leads)
+  log_table_id: 1384979                # per-step execution log (ADR-0025)

@@ -4,6 +4,7 @@ so it works headless in CI. Writes the current-leads projection; the graph is th
 from __future__ import annotations
 
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -49,6 +50,46 @@ def upsert_lead(row: dict) -> None:
                 _send(client, "PATCH", f"{base}{row_id}/", json=row)
     except httpx.HTTPError as exc:                        # report which lead failed, then re-raise
         raise RuntimeError(f"Baserow upsert failed for {_KEY_FIELD}={key!r}: {exc}") from exc
+
+
+def append_log_rows(rows: list[dict]) -> None:
+    """Append step-log rows to the Log table (append-only; the committed run JSON is the permanent source,
+    this is the browsable projection — ADR-0025). Idempotent per run: if this run_id is already logged, the
+    batch is skipped, so a re-build does not duplicate the log. A log write failure is REPORTED and skipped,
+    never fatal — losing the convenience log must not block the leads projection or red the build."""
+    if not rows:
+        return
+    table = CONFIG["baserow"].get("log_table_id")
+    if not table:
+        return
+    base = f"/api/database/rows/table/{table}/"
+    run_id = rows[0].get("Run ID")
+    try:
+        with _client() as client:
+            try:
+                already = bool(run_id) and _log_has_run(client, table, run_id)
+            except httpx.HTTPError:
+                already = False                           # cannot check: append rather than lose the log entirely
+            if already:
+                return                                    # already logged this run: do not duplicate on re-build
+            for row in rows:
+                try:
+                    _send(client, "POST", base, json=row)
+                except httpx.HTTPError as exc:            # one bad step never aborts the rest of the log
+                    print(f"  step-log: skipped a step ({exc})", file=sys.stderr)
+    except (httpx.HTTPError, KeyError) as exc:            # log table down or no token: report, do not fail the build
+        print(f"  step-log: not written ({exc})", file=sys.stderr)
+
+
+def _log_has_run(client: httpx.Client, table: int, run_id: str) -> bool:
+    """True only if the Log already holds a row whose Run ID equals run_id. The returned row is checked
+    client-side: if Baserow ignored or mis-applied the space-containing "Run ID" filter and returned an
+    unrelated row, this returns False, so dedup degrades to append/duplicate (a tolerable, visible cost)
+    rather than the silent trap of skipping every later run's log (judge-arch Finding 2)."""
+    resp = _send(client, "GET", f"/api/database/rows/table/{table}/",
+                 params={**_PARAMS, "filter__Run ID__equal": run_id, "size": 1})
+    results = resp.json().get("results") or []
+    return bool(results) and results[0].get("Run ID") == run_id
 
 
 def _find_row_id(client: httpx.Client, table: int, key: object) -> int | None:

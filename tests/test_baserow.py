@@ -179,6 +179,47 @@ def test_to_row_maps_run_context_state_industry_and_rationale(monkeypatch):
     assert row["Industry"] == "Energy / Climate"
     assert row["Notes"] == "why accepted" and row["Limitations / Not Verified"] == "weak UX surface"
 
+
+def _log_client(results):
+    return httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"results": results})),
+                        base_url="https://api.baserow.io")
+
+
+def test_log_dedup_rejects_a_row_whose_run_id_does_not_match():
+    """If Baserow ignores the space-containing 'Run ID' filter and returns an unrelated row, dedup must
+    return False (append, not skip every later run's log) — judge-arch Finding 2."""
+    assert baserow._log_has_run(_log_client([{"Run ID": "OTHER-RUN"}]), 1384979, "20261214-185921") is False
+
+
+def test_log_dedup_accepts_a_matching_run_id():
+    assert baserow._log_has_run(_log_client([{"Run ID": "r1"}]), 1384979, "r1") is True
+
+
+def test_append_log_rows_is_non_fatal_when_the_write_fails(monkeypatch):
+    """Losing the browsable field-log must never red the build — the committed run JSON is the source of
+    truth (ADR-0025). Every POST here fails, yet append_log_rows returns without raising."""
+    monkeypatch.setitem(baserow.CONFIG["baserow"], "log_table_id", 1384979)
+
+    def handler(r):
+        if r.method == "GET":
+            return httpx.Response(200, json={"results": []})     # not yet logged for this run
+        return httpx.Response(500, json={"error": "log table down"})   # every append fails
+
+    _install(monkeypatch, handler)
+    baserow.append_log_rows([{"Run ID": "r1", "Step": 1, "Field": "Company", "Result": "success"}])  # no raise
+
+
+def test_project_log_sends_per_field_rows(monkeypatch):
+    """build._project_log hands append_log_rows one row per accepted lead's field, carrying Field/Action/Result."""
+    from builder import build
+
+    captured: list = []
+    monkeypatch.setattr(build.baserow, "append_log_rows", lambda rows: captured.extend(rows))
+    cons = {"company": {"name": "Acme", "country": "United States"}, "decision": "Accepted", "reason": "r", "cites": []}
+    build._project_log({"run": {"run_id": "r1", "started_at": "2026-12-12T00:00:00+00:00"}, "considerations": [cons]})
+    assert captured and all(r["Company"] == "Acme" for r in captured)
+    assert {"Field", "Action", "Result"} <= set(captured[0])
+
     # An off-list state / industry is DROPPED (safe degradation), not sent (which would 400 the row).
     off = build._to_row({"decision": "Accepted", "cites": [], "industry": "Underwater Basket Weaving",
                          "company": {"name": "X", "hq_state": "Puerto Rico"}})

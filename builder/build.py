@@ -99,6 +99,7 @@ def rebuild(runs_dir: Path = RUNS_DIR, graph_dir: Path = GRAPH_DIR, project_late
     _swap_graph(staging, graph_dir)
     if project_latest:
         _project_baserow(datas[-1])
+        _project_log(datas[-1])
 
 
 def _graph_paths(path: Path) -> list[Path]:
@@ -129,6 +130,7 @@ def build(run_output_path: Path, graph_dir: Path | None = None, project: bool = 
     write_graph(data, graph_dir or GRAPH_DIR)
     if project:
         _project_baserow(data)
+        _project_log(data)
 
 
 def _load_validated(path: Path) -> dict:
@@ -407,43 +409,111 @@ def _project_baserow(data: dict) -> None:
         raise RuntimeError(f"Baserow projection failed for ALL {len(accepted)} leads (systemic): {failures[:3]}")
 
 
-def _to_row(consideration: dict, run: dict | None = None) -> dict:
-    """Map a Consideration to the 'Scanned Leads' Baserow row, using the table's ACTUAL field names and
-    single-select option text (ADR-0022/0024). The Company name is the upsert key (the identity; a re-run
-    must not create a second row — ADR-0020). Formula columns (Unique ID, Fit Score, Fit Score %) are NOT
-    written — Baserow owns those derivations (so the run's own fit_score, a different 0-100 scale, is
-    deliberately not sent; the agent's fit *reasoning* goes to Limitations instead). None/empty fields are
-    dropped so a re-run never blanks an operator's manual edit."""
+_LOG_CAP = 2000     # per-field Detail cap for the log (field names + outcomes + values, never page text)
+
+
+def _field_specs(consideration: dict, run: dict | None = None) -> list[tuple]:
+    """The single source for BOTH the projected Baserow row and the per-field log: one tuple per target
+    column, (field_name, action, raw_value, final_value). `raw_value` is what the agent produced before the
+    mapping/validation named by `action`; `final_value` is what the column gets (None/"" when dropped). Row
+    and log derive from this same list, so they can never drift (ADR-0025)."""
     run = run or {}
     co = consideration["company"]
     rnd = consideration.get("round") or {}
-    row = {
-        "Company": co.get("name"),
-        "Status": _DECISION_TO_STATUS.get(consideration.get("decision")),
-        "Week Of": _iso_date_or_none((run.get("started_at") or "")[:10]),   # the run's date, so leads sort by week
-        "Scan ID": run.get("run_id"),                         # ties this lead to its run (and its step-log)
-        "Domain": _norm_domain(co.get("domain")),             # optional attribute; dropped when absent
-        "Website": co.get("website"),
-        "Org Type": _ORG_TYPE_TO_SELECT.get(co.get("org_type")),   # schema "for-profit" -> option "For-profit"
-        "Country": co.get("country"),                         # canonical "United States" matches the option
-        "Industry": _select_or_none(consideration.get("industry"), _INDUSTRY_OPTIONS),   # consideration-level, not company (schema)
-        "State (US — HQ)": _select_or_none(co.get("hq_state"), _US_STATES),
-        "Funding Stage": rnd.get("stage"),
-        "Funding Amount": rnd.get("amount_raw"),              # the verbatim amount (a text column)
-        "Funding Round Date": _iso_date_or_none(rnd.get("announced_date")),
-        "Lead Investor / Top Funder": rnd.get("lead_investor"),
-        "Funding Evidence (Receipt)": rnd.get("evidence_quote"),   # the verbatim funding sentence
-        "Evidence State": consideration.get("evidence_state"),
-        "Source Links": "\n".join(consideration.get("cites") or []) or None,
-        "Design Gap Signal": co.get("design_gap"),
-        "Product UX Intensity": co.get("ux_intensity"),
-        "Company Scale": co.get("company_scale"),
-        "Business Phone (verified, no cell)": co.get("business_phone"),
-        "Company Contact Email": co.get("contact_email"),
-        "Notes": consideration.get("reason"),                 # the accept/review rationale the agent recorded
-        "Limitations / Not Verified": consideration.get("fit_breakdown"),   # the agent's fit caveats/gaps
-    }
-    return {k: v for k, v in row.items() if v is not None and v != ""}
+    week = (run.get("started_at") or "")[:10]
+    cites = consideration.get("cites") or []
+    return [
+        ("Company", "map company.name", co.get("name"), co.get("name")),
+        ("Status", "map decision to status", consideration.get("decision"),
+         _DECISION_TO_STATUS.get(consideration.get("decision"))),
+        ("Week Of", "validate ISO date", week, _iso_date_or_none(week)),
+        ("Scan ID", "map run.run_id", run.get("run_id"), run.get("run_id")),
+        ("Domain", "normalize domain", co.get("domain"), _norm_domain(co.get("domain"))),
+        ("Website", "map company.website", co.get("website"), co.get("website")),
+        ("Org Type", "map org_type to option", co.get("org_type"), _ORG_TYPE_TO_SELECT.get(co.get("org_type"))),
+        ("Country", "map company.country", co.get("country"), co.get("country")),
+        ("Industry", "select from Industry options", consideration.get("industry"),
+         _select_or_none(consideration.get("industry"), _INDUSTRY_OPTIONS)),   # consideration-level, not company (schema)
+        ("State (US — HQ)", "select from US states", co.get("hq_state"),
+         _select_or_none(co.get("hq_state"), _US_STATES)),
+        ("Funding Stage", "map round.stage", rnd.get("stage"), rnd.get("stage")),
+        ("Funding Amount", "map round.amount_raw (verbatim)", rnd.get("amount_raw"), rnd.get("amount_raw")),
+        ("Funding Round Date", "validate ISO date", rnd.get("announced_date"),
+         _iso_date_or_none(rnd.get("announced_date"))),
+        ("Lead Investor / Top Funder", "map round.lead_investor", rnd.get("lead_investor"), rnd.get("lead_investor")),
+        ("Funding Evidence (Receipt)", "map round.evidence_quote (verbatim)", rnd.get("evidence_quote"),
+         rnd.get("evidence_quote")),
+        ("Evidence State", "map evidence_state", consideration.get("evidence_state"),
+         consideration.get("evidence_state")),
+        ("Source Links", "join cites", cites or None, "\n".join(cites) or None),
+        ("Design Gap Signal", "map design_gap", co.get("design_gap"), co.get("design_gap")),
+        ("Product UX Intensity", "map ux_intensity", co.get("ux_intensity"), co.get("ux_intensity")),
+        ("Company Scale", "map company_scale", co.get("company_scale"), co.get("company_scale")),
+        ("Business Phone (verified, no cell)", "map business_phone", co.get("business_phone"), co.get("business_phone")),
+        ("Company Contact Email", "map contact_email", co.get("contact_email"), co.get("contact_email")),
+        ("Notes", "map reason", consideration.get("reason"), consideration.get("reason")),
+        ("Limitations / Not Verified", "map fit_breakdown", consideration.get("fit_breakdown"),
+         consideration.get("fit_breakdown")),
+    ]
+
+
+# Contact-PII fields whose VALUE is never echoed into the log: the log records only whether they populated
+# (success/failure), so the Scanned Leads row stays the single store of that PII and the Log is not a second
+# one needing its own erasure path (ADR-0025, judge-arch Finding 1).
+_PII_LOG_FIELDS = {"Business Phone (verified, no cell)", "Company Contact Email"}
+
+
+def _project_log(data: dict) -> None:
+    """Project the per-field population log for this run's accepted leads to the Baserow Log table (ADR-0025):
+    for every target field, the field, the action taken, and the result (success/failure). It is a
+    deterministic view of the committed run JSON (regenerable, so no new data lands in git), append-only,
+    idempotent per run, and non-fatal. The whole path is wrapped so building OR writing the log can never red
+    the build — the log is an aid; the committed run JSON is the source of truth."""
+    try:
+        baserow.append_log_rows(_to_log_rows(data))
+    except Exception as exc:  # noqa: BLE001 — intentional non-fatal boundary: the log must NEVER red the build
+        print(f"  field-log: not written ({type(exc).__name__}: {exc})", file=sys.stderr)   # recover + report
+
+
+def _to_log_rows(data: dict) -> list[dict]:
+    """One Log row per (accepted lead, target field): what field was attempted, the action, and whether it
+    populated (success) or not (failure, with why). Mirrors the projection set (accepted leads), so the log
+    says exactly why each field the operator sees did or did not fill. 'failure' means NOT POPULATED — either
+    'no value produced by the agent' (an absent/optional field) or 'rejected by <action>' (produced but
+    dropped as invalid); Detail distinguishes the two, so a real drop is never hidden among empty optionals."""
+    run = data.get("run") or {}
+    run_id, at = run.get("run_id"), run.get("started_at")
+    accepted = [c for c in considerations.fold(data.get("considerations", [])) if c["decision"] == "Accepted"]
+    rows, step = [], 0
+    for cons in accepted:
+        company = cons["company"].get("name")
+        for field, action, raw, final in _field_specs(cons, run):
+            step += 1
+            populated = final is not None and final != ""
+            if field in _PII_LOG_FIELDS:                   # never echo contact PII into the log (value only)
+                result, detail = ("success", "populated") if populated else ("failure", "no value produced by the agent")
+            elif populated:
+                result, detail = "success", str(final)
+            elif raw is not None and raw != "":
+                result, detail = "failure", f"{raw!r} rejected by {action}"   # produced but dropped as invalid
+            else:
+                result, detail = "failure", "no value produced by the agent"
+            rows.append({"Run ID": run_id, "Step": step, "Timestamp": at, "Company": company,
+                         "Field": field, "Action": action, "Result": result, "Detail": detail[:_LOG_CAP]})
+    return rows
+
+
+def _to_row(consideration: dict, run: dict | None = None) -> dict:
+    """Map a Consideration to the 'Scanned Leads' Baserow row from _field_specs (the shared source, so the
+    row and the per-field log never drift — ADR-0022/0024/0025). The Company name is the upsert key (the
+    identity; a re-run must not create a second row — ADR-0020). Formula columns (Unique ID, Fit Score, Fit
+    Score %) are NOT written — Baserow owns those derivations (so the run's own fit_score, a different 0-100
+    scale, is deliberately not sent; the agent's fit *reasoning* goes to Limitations instead). None/empty
+    fields are dropped so a re-run never blanks an operator's manual edit."""
+    specs = _field_specs(consideration, run)
+    # The no-drift guarantee (row keys == log success set) relies on each field name appearing once.
+    assert len({f for f, *_ in specs}) == len(specs), "duplicate field name in _field_specs breaks no-drift"
+    return {field: final for field, _action, _raw, final in specs if final is not None and final != ""}
 
 
 if __name__ == "__main__":
