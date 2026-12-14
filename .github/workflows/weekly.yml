@@ -36,8 +36,16 @@ jobs:
           git config user.name  "lead-scanner[bot]"
           git config user.email "lead-scanner@users.noreply.github.com"
           git add data/runs/*.json
-          git commit -m "weekly run $(date -u +%F)" || echo "nothing to commit"
-          git push
+          git commit -m "weekly run $(date -u +%F)" || { echo "nothing to commit"; exit 0; }
+          # A run's output is append-only (a new data/runs/*.json file), so it can never conflict with
+          # another commit on main — it can only be non-fast-forward if main moved while this run ran.
+          # Rebase onto the moved tip and retry, so a concurrent push never drops this run's output.
+          for attempt in 1 2 3 4 5; do
+            if git push; then exit 0; fi
+            echo "push rejected (main moved); rebasing and retrying ($attempt)"
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}"
+          done
+          echo "::error::could not push run output after 5 rebase attempts"; exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: run-output
