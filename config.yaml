@@ -3,12 +3,14 @@
 
 model:
   # OpenRouter model slug. Provider routing pins US hosts + privacy policy.
-  slug: "deepseek/deepseek-chat-v3"
+  slug: "deepseek/deepseek-v4-flash-0731"
   provider:
-    only: ["together", "fireworks"]   # US-based providers
-    allow_fallbacks: false
-    zdr: true                          # zero data retention
-    data_collection: "deny"            # no-training
+    # US hosts that actually serve this slug, verified via OpenRouter /endpoints 2026-12-14 (ADR-0019).
+    # Fallbacks ON so one provider being deranked or down cannot dead-end the whole run (the Tavily-era
+    # only:[together,fireworks]+no-fallback pin served zero endpoints for the slug and 404'd every call).
+    only: ["deepinfra", "baseten", "coreweave", "digitalocean", "parasail"]
+    allow_fallbacks: true
+    data_collection: "deny"            # no-training (the OpenRouter-enforced privacy floor; see ADR-0019)
   temperature_extract: 0.0             # extraction is low-temperature, verbatim
   temperature_classify: 0.2
 

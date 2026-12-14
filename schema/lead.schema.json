@@ -16,7 +16,21 @@
         "started_at": {"type": "string", "format": "date-time"},
         "model": {"type": "string"},
         "config_hash": {"type": "string"},
-        "lane_set": {"type": "array", "items": {"type": "string"}}
+        "lane_set": {"type": "array", "items": {"type": "string"}},
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "queries": {"type": "integer", "minimum": 0},
+            "results": {"type": "integer", "minimum": 0},
+            "fetched": {"type": "integer", "minimum": 0},
+            "considered": {"type": "integer", "minimum": 0},
+            "accepted": {"type": "integer", "minimum": 0},
+            "reviewed_out": {"type": "integer", "minimum": 0},
+            "model_calls": {"type": "integer", "minimum": 0},
+            "model_failures": {"type": "integer", "minimum": 0}
+          }
+        }
       }
     },
     "queries": {

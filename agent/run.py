@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import httpx
 import yaml
 from jsonschema import validate
 
@@ -70,6 +71,8 @@ def run() -> RunOutput:
             "lane_set": CONFIG["lanes"],
         }
     )
+    openrouter.preflight()        # fail fast + legible if the model/provider routing is a dead end
+    stats = {"model_calls": 0, "model_fail": 0}
 
     for lane in CONFIG["lanes"]:
         for query_text in _plan_queries(lane):
@@ -82,7 +85,7 @@ def run() -> RunOutput:
                 "results": [],
             }
             # model triages which results are worth opening (reasons, fetches nothing)
-            triage = openrouter.triage(query_text, results, ONTOLOGY)
+            triage = _triage(query_text, results, stats)
             for r in results:
                 pursued = r["url"] in triage["pursue"]
                 qrec["results"].append({
@@ -93,7 +96,17 @@ def run() -> RunOutput:
             out.queries.append(qrec)
 
             for url in triage["pursue"]:
-                _consider(url, lane, out)
+                _consider(url, lane, out, stats)
+
+    # Fail CLOSED on a total model outage: if every model call failed, do not commit a degraded,
+    # near-empty run as a success (that would silently ship an empty list). A PARTIAL failure is
+    # tolerated — the pages that succeeded are recorded, the rest reviewed out, and the verifier still
+    # gates downstream. preflight should prevent a total-down start; this backstops a mid-run outage.
+    if stats["model_calls"] and stats["model_fail"] == stats["model_calls"]:
+        raise RuntimeError(
+            f"model unavailable for the entire run ({stats['model_fail']}/{stats['model_calls']} calls "
+            "failed); not committing a degraded run"
+        )
 
     out.run["counts"] = {
         "queries": len(out.queries),
@@ -102,19 +115,46 @@ def run() -> RunOutput:
         "considered": len(out.considerations),
         "accepted": sum(1 for c in out.considerations if c["decision"] == "Accepted"),
         "reviewed_out": sum(1 for c in out.considerations if c["decision"] == "ReviewedOut"),
+        "model_calls": stats["model_calls"],
+        "model_failures": stats["model_fail"],
     }
     validate(out.as_dict(), SCHEMA)       # nothing leaves this process unvalidated
     return out
 
 
-def _consider(url: str, lane: str, out: RunOutput) -> None:
-    """Fetch a company source, have the model extract+classify, apply the receipt gate."""
+def _triage(query_text: str, results: list[dict], stats: dict) -> dict:
+    """Model triage for one query, ISOLATED: a provider or parse failure skips this query's results with
+    a recorded reason instead of aborting the whole weekly run. Returns a valid triage dict either way."""
+    stats["model_calls"] += 1
+    try:
+        return openrouter.triage(query_text, results, ONTOLOGY)
+    except (RuntimeError, httpx.HTTPError) as exc:         # recover: skip this query, record why, go on
+        stats["model_fail"] += 1
+        return {"pursue": [], "skip": {r["url"]: f"triage unavailable: {str(exc)[:200]}" for r in results}}
+
+
+def _consider(url: str, lane: str, out: RunOutput, stats: dict | None = None) -> None:
+    """Fetch a company source, have the model extract+classify, apply the receipt gate.
+
+    A model failure on this one URL is ISOLATED: the fetched source is still recorded and the URL simply
+    yields no consideration (the same outcome as a fetch refusal), so one bad call cannot abort the run.
+    No company is invented from a failed analysis. `stats` carries the run-level model-health counters;
+    a direct unit-test caller that only exercises the decision logic may omit it.
+    """
+    if stats is None:
+        stats = {"model_calls": 0, "model_fail": 0}
     try:
         src = fetch.get(url)                              # code fetches
     except fetch.FetchRefused:
         return                                            # robots/SSRF/scheme: this URL yields nothing
     text = src.pop("text")                                # keep for analysis; persist excerpt, not text
-    analysis = openrouter.extract_and_classify(text, ONTOLOGY)   # model reasons over fetched text
+    stats["model_calls"] += 1
+    try:
+        analysis = openrouter.extract_and_classify(text, ONTOLOGY)   # model reasons over fetched text
+    except (RuntimeError, httpx.HTTPError):               # recover: log the source, invent no company
+        stats["model_fail"] += 1
+        out.sources.append(src)
+        return
 
     cons = _to_consideration(analysis, lane, url)         # code owns the decision + the cited URL
 

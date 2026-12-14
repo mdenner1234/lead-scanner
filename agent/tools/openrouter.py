@@ -1,7 +1,8 @@
 """OpenRouter chat client (the model seam). Model + provider routing come from config.yaml.
 
 The model only ever reasons over text the caller fetched; it has no tools and does not fetch or
-query. Provider routing pins US hosts and sets ZDR + no-training (config.yaml model.provider).
+query. Provider routing pins US hosts and sets no-training (`data_collection: deny`), with fallbacks enabled
+among them so one deranked provider cannot dead-end the run (config.yaml model.provider; ADR-0019).
 
 Security (OWASP LLM prompt injection). The model reasons over untrusted fetched page text, so the
 real guarantees are OUT of the model, in deterministic code, not in prompt wording:
@@ -39,12 +40,44 @@ def _chat(system: str, user: str, temperature: float) -> dict:
         raise RuntimeError("OPENROUTER_API_KEY is not set (configure the GitHub Actions secret)")
     body = {
         "model": CONFIG["model"]["slug"],
-        "provider": CONFIG["model"]["provider"],   # US hosts + ZDR + no-training, no fallbacks
+        "provider": CONFIG["model"]["provider"],   # US hosts + no-training; fallbacks on (ADR-0019)
         "temperature": temperature,
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     }
     return _message_json(_post_with_retry(body, key))
+
+
+def preflight() -> None:
+    """One cheap call to confirm the configured model + provider routing actually resolves.
+
+    A dead-end routing config — a slug none of the pinned providers serve, or constraints that filter
+    every endpoint — makes chat/completions return 404. Calling this ONCE before the run issues its
+    searches turns that into an immediate, legible failure that names the model and routing, instead of
+    an unhandled 404 traceback after the whole search budget is already spent. Raises RuntimeError on any
+    failure (the message says what to fix); returns None on success.
+    """
+    try:
+        _chat("You are a readiness probe.", 'Reply with {"ok": true}.', 0.0)
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        hint = {
+            404: "no provider matches the routing constraints (the slug is not served by the pinned "
+                 "providers, or every endpoint is filtered by the privacy policy)",
+            401: "the OPENROUTER_API_KEY is missing or invalid",
+            402: "the OpenRouter account is out of credit",
+            429: "the model/provider is rate-limited",
+        }.get(code, "the model/provider request was rejected")
+        raise RuntimeError(
+            f"OpenRouter preflight failed ({code}): {hint}. "
+            f"model={CONFIG['model']['slug']!r} provider={CONFIG['model']['provider']}. "
+            f"Fix config.yaml model.* or the OPENROUTER_API_KEY secret before the run."
+        ) from exc
+    except httpx.HTTPError as exc:                         # connect/timeout after the retry budget
+        raise RuntimeError(
+            f"OpenRouter preflight could not reach the API: {exc}. "
+            f"Check network connectivity and the OPENROUTER_API_KEY secret."
+        ) from exc
 
 
 def _post_with_retry(body: dict, key: str, *, attempts: int = 3) -> object:
