@@ -73,8 +73,8 @@ def _one_company(ctx, domain):
 
 @then("both names are kept as aliases")
 def _two_aliases(ctx):
-    aliases = _read(ctx["g"], "MATCH (c:Company) RETURN c.aliases")[0][0]
-    assert len(set(aliases)) == 2
+    aliases = set(_read(ctx["g"], "MATCH (c:Company) RETURN c.aliases")[0][0])
+    assert {"Acme", "Acme, Inc."} <= aliases          # both spellings retained (domain also accrues)
 
 
 # --- projection scenario ----------------------------------------------------------------

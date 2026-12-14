@@ -1,8 +1,8 @@
 Feature: The builder keeps an append-only graph and a deduped, browsable projection
 
   Each weekly run APPENDS to the Kuzu graph; prior log nodes are never changed or dropped, the same
-  company resolves to one node across weeks (keyed on its domain), and accepted leads project to one
-  Baserow row each. The graph is the source of truth; Baserow is a view.
+  company resolves to one node across weeks (keyed on its normalized name + country, ADR-0020), and
+  accepted leads project to one Baserow row each. The graph is the source of truth; Baserow is a view.
 
   @audience:api-consumer @usecase:keep-record-whole @category:happy @quality:reliability @severity:high
   Scenario: A second weekly run keeps the first run's records
@@ -10,10 +10,10 @@ Feature: The builder keeps an append-only graph and a deduped, browsable project
     When run "r2" is built on top of it
     Then both runs are still recorded in the graph
 
-  @audience:api-consumer @usecase:dedup-by-domain @category:boundary @quality:functional @severity:high
+  @audience:api-consumer @usecase:dedup-by-name @category:boundary @quality:functional @severity:high
   Scenario: Two spellings of one company resolve to a single node
     Given a graph built from run "r1" for domain "acme.com" named "Acme"
-    When run "r2" is built for domain "acme.com" named "Acme Robotics"
+    When run "r2" is built for domain "acme.com" named "Acme, Inc."
     Then the graph holds exactly one company for "acme.com"
     And both names are kept as aliases
 

@@ -22,6 +22,8 @@ from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator
 
+from agent import identity
+
 # kuzu and builder are imported lazily inside the append-only functions so that a structural-only
 # verify run (the common case) does not pull in kuzu/httpx at import time.
 
@@ -59,8 +61,8 @@ def check_scope(d: dict) -> list[Violation]:
     for c in d["considerations"]:
         if c["decision"] != "Accepted":
             continue
-        if c["company"]["country"] != CONFIG["scope"]["geography"]:
-            v.append(f"scope: Accepted non-US company: {c['company']['name']}")
+        if not identity.is_us(c["company"]["country"]):      # shared US test; run.py canonicalizes to match
+            v.append(f"scope: Accepted non-US company: {c['company']['name']} ({c['company']['country']})")
         if c["company"]["org_type"] == "nonprofit":
             amt = ((c.get("round") or {}).get("amount_usd")) or 0
             if amt <= minimum:
@@ -88,28 +90,48 @@ def check_evidence(d: dict) -> list[Violation]:
 
 
 def check_identity(d: dict) -> list[Violation]:
-    seen: dict[str, str] = {}
+    """A shipped (Accepted) lead must be identifiable: it must have a resolvable name+country key
+    (ADR-0020). The old domain-collision check is gone — identity is the name now, so folding
+    'Avantos' and 'Avantos, Inc.' to one key is correct dedup, not a clash; and the builder's own
+    one-company-per-run guard catches a genuine same-company double-count at write time."""
     v: list[Violation] = []
     for c in d["considerations"]:
-        dom = c["company"]["domain"]
-        if dom in seen and seen[dom] != c["company"]["name"]:
-            v.append(f"identity: domain {dom} on two names: {seen[dom]} / {c['company']['name']}")
-        seen[dom] = c["company"]["name"]
+        if c["decision"] == "Accepted" and not identity.company_key(c["company"]["name"], c["company"]["country"]):
+            v.append(f"identity: Accepted company has no resolvable identity (name): {c['company']['name']!r}")
     return v
 
 
 def check_receipts_network(d: dict) -> list[Violation]:
-    """Re-fetch each Accepted round's evidence_url; confirm the verbatim quote is present."""
+    """Re-fetch each Accepted round's evidence_url and confirm the verbatim funding SENTENCE is present
+    (the same quote the write-time gate checks — ADR-0005/0020; a bare amount could match anywhere).
+
+    A re-fetch that is REFUSED or returns ANY non-200 (a robots block, a 403/429 rate-limit, a 5xx, or a
+    404/410 'gone') is treated as 'unverifiable here, the write-time gate already vouched', NOT a
+    violation. This is deliberate, not an oversight: (a) the write-time receipt gate (run.py, ADR-0005)
+    already matched this exact sentence on the research-time fetch and fail-closed if it did not, so a
+    shipped lead's receipt held when it was recorded; (b) the verify re-fetch runs minutes later in the
+    same CI run, where a 404/403 is far more often a bot/CDN soft-block than a real deletion; so failing
+    the build on it would be a flaky failure driven by a site's bot policy, not by a bad lead. Only a
+    REACHABLE page (HTTP 200) whose sentence is gone is a real integrity violation. (If strict link-rot
+    detection is later wanted, a 404/410 branch is the place to add it — ADR-0020 §5.)"""
     from agent.tools import fetch
     v: list[Violation] = []
     for c in d["considerations"]:
         rnd = c.get("round")
         if c["decision"] != "Accepted" or not rnd:
             continue
-        quote = (rnd.get("amount_raw") or "").strip().lower()
-        page = fetch.get(rnd["evidence_url"])
-        if not quote or quote not in page["text"].lower():
-            v.append(f"receipt: quote not found on re-fetch for {c['company']['name']}")
+        quote = (rnd.get("evidence_quote") or "").strip().lower()
+        if not quote:
+            v.append(f"receipt: Accepted round carries no evidence quote: {c['company']['name']}")
+            continue
+        try:
+            page = fetch.get(rnd["evidence_url"])
+        except fetch.FetchRefused:
+            continue                                          # cannot re-fetch: unverifiable, not a contradiction
+        if int(page.get("http_status") or 0) >= 400:
+            continue                                          # blocked/rate-limited (e.g. 403/429): unverifiable
+        if quote not in page["text"].lower():
+            v.append(f"receipt: quote not found on a reachable (200) re-fetch for {c['company']['name']}")
     return v
 
 

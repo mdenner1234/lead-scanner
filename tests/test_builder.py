@@ -73,13 +73,13 @@ def test_duplicate_run_id_is_refused(tmp_path):
         build.write_graph(_run("r1", [_cons(name="different")]), g)
 
 
-def test_same_domain_resolves_to_one_company_node(tmp_path):
+def test_name_variants_resolve_to_one_company_node(tmp_path):
     g = tmp_path / "g"
-    build.write_graph(_run("r1", [_cons(domain="acme.com", name="Acme")]), g)
-    build.write_graph(_run("r2", [_cons(domain="Acme.COM", name="Acme Robotics")]), g)  # case variant
-    companies = _read(g, "MATCH (c:Company) RETURN c.domain, c.aliases")
-    assert len(companies) == 1 and companies[0][0] == "acme.com"       # normalized, deduped
-    assert set(companies[0][1]) == {"Acme", "Acme Robotics"}           # both spellings as aliases
+    build.write_graph(_run("r1", [_cons(name="Acme", domain="acme.com")]), g)
+    build.write_graph(_run("r2", [_cons(name="Acme, Inc.", domain=None)]), g)   # same name, legal suffix, no domain
+    companies = _read(g, "MATCH (c:Company) RETURN c.key, c.aliases")
+    assert len(companies) == 1 and companies[0][0] == "acme|united states"  # keyed on normalized name + country
+    assert set(companies[0][1]) == {"Acme", "Acme, Inc.", "acme.com"}   # name spellings + domain accumulate as aliases
 
 
 def test_url_and_www_variants_resolve_to_one_node(tmp_path):
@@ -92,7 +92,7 @@ def test_url_and_www_variants_resolve_to_one_node(tmp_path):
 def test_on_match_never_blanks_a_known_value(tmp_path):
     g = tmp_path / "g"
     build.write_graph(_run("r1", [_cons(website="https://acme.com", business_phone="+1-555-0100")]), g)
-    build.write_graph(_run("r2", [_cons(name="", website=None)]), g)   # later run missing those fields
+    build.write_graph(_run("r2", [_cons(website=None)]), g)            # same company (name "Acme"), later run missing those fields
     row = _read(g, "MATCH (c:Company) RETURN c.name, c.website, c.business_phone")[0]
     assert row == ["Acme", "https://acme.com", "+1-555-0100"]          # known values retained
 
@@ -106,10 +106,11 @@ def test_round_amount_updates_on_a_later_correction(tmp_path):
     assert len(rounds) == 1 and rounds[0] == [12_000_000.0, "$12M"]    # one round, corrected amount
 
 
-def test_two_considerations_for_one_domain_in_a_run_is_refused(tmp_path):
+def test_two_considerations_for_one_company_in_a_run_is_refused(tmp_path):
     g = tmp_path / "g"
-    with pytest.raises(ValueError, match="two considerations for one domain"):
-        build.write_graph(_run("r1", [_cons(domain="acme.com"), _cons(domain="www.acme.com")]), g)
+    with pytest.raises(ValueError, match="two considerations for one company"):
+        # same name folds to one key -> a double-count in one run; the cid would collide, so fail loud
+        build.write_graph(_run("r1", [_cons(name="Acme"), _cons(name="Acme, Inc.")]), g)
 
 
 def test_graph_links_consideration_company_round_and_investor(tmp_path):
@@ -140,10 +141,14 @@ def test_non_numeric_amount_is_rejected_not_silently_nulled(tmp_path):
         build.write_graph(_run("r1", [_cons(round=bad)]), g)
 
 
-def test_empty_domain_is_rejected_not_merged(tmp_path):
+def test_unnamed_companies_do_not_merge_or_crash(tmp_path):
     g = tmp_path / "g"
-    with pytest.raises(ValueError, match="domain"):       # else every empty-domain company false-merges
-        build.write_graph(_run("r1", [_cons(domain="")]), g)
+    # domain is optional now (ADR-0020). Two unidentifiable (unnamed) companies must each get a distinct
+    # per-consideration key, so they neither false-merge into one node nor collide and crash the build.
+    build.write_graph(_run("r1", [_cons(name="(name not found)", domain=None, decision="ReviewedOut"),
+                                   _cons(name="", domain=None, decision="ReviewedOut")]), g)
+    keys = sorted(r[0] for r in _read(g, "MATCH (c:Company) RETURN c.key"))
+    assert len(keys) == 2 and all(k.startswith("unnamed:") for k in keys)
 
 
 def test_search_nodes_are_scoped_per_run(tmp_path):
@@ -176,9 +181,9 @@ def test_rebuild_is_repeatable_and_atomic(tmp_path):
     build.rebuild(runs_dir=runs, graph_dir=g, project_latest=False)       # B1: a second rebuild must not crash
     assert {r[0] for r in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}
 
-    # A poison-pill committed run (two considerations for one domain) fails loud and leaves the good graph intact.
+    # A poison-pill committed run (two considerations for one company) fails loud and leaves the good graph intact.
     (runs / "20260115.json").write_text(
-        json.dumps(_valid("r3", [_vcons("acme.com"), _vcons("www.acme.com", "Dup")])), encoding="utf-8")
+        json.dumps(_valid("r3", [_vcons("acme.com"), _vcons("beta.com")])), encoding="utf-8")  # both name "Acme"
     with pytest.raises(ValueError, match="two considerations"):
         build.rebuild(runs_dir=runs, graph_dir=g, project_latest=False)
     assert {r[0] for r in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}  # unchanged

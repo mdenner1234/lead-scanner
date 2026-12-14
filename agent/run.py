@@ -28,6 +28,7 @@ import httpx
 import yaml
 from jsonschema import validate
 
+from agent import identity
 from agent.tools import fetch, openrouter, search
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -213,9 +214,7 @@ _SCALES = _schema_enum(_COMPANY_SCHEMA["company_scale"])
 _ACCEPTED_FORPROFIT_STAGES = {"Series A", "Series B", "Series C", "Series D"}
 _GRANT_STAGE = "Nonprofit (grant-funded)"
 _NONPROFIT_MIN = CONFIG["scope"]["nonprofit_min_grant_usd"]
-# The US gate is fail-closed, so this alias set only recovers obvious spellings of the config geography.
-_US_ALIASES = {CONFIG["scope"]["geography"].strip().lower(),
-               "united states", "united states of america", "usa", "u.s.a.", "us", "u.s."}
+# The US test is owned by agent.identity (shared with the verifier so the two can never disagree).
 
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _USD_RE = re.compile(r"\$?\s*([\d,]+(?:\.\d+)?)\s*(billion|million|thousand|b|m|k)?", re.IGNORECASE)
@@ -279,8 +278,8 @@ def _to_consideration(analysis: dict, lane: str, url: str) -> dict:
 
     company = {
         "name": _s(ex.get("name")) or "(name not found)",
-        "domain": model_domain or "(domain not resolved)",    # never the publisher host (identity key)
-        "country": _s(ex.get("country")) or "Unknown",
+        "domain": model_domain or None,                       # attribute only; identity is name+country (ADR-0020)
+        "country": identity.norm_country(_s(ex.get("country")) or "Unknown"),  # canonical US; verifier agrees
         "org_type": org_type,
         "hq_state": _s(ex.get("hq_state")),
         "website": f"https://{model_domain}" if model_domain else None,
@@ -309,6 +308,7 @@ def _to_consideration(analysis: dict, lane: str, url: str) -> dict:
             "lead_investor": _s(ex.get("lead_investor")),
             "participants": [],
             "evidence_url": url,
+            "evidence_quote": _s(ex.get("evidence_quote")),   # the verbatim sentence; the receipt both gates check
         }
 
     fit = cl.get("fit_score")
@@ -327,11 +327,15 @@ def _to_consideration(analysis: dict, lane: str, url: str) -> dict:
 def _apply_scope_gates(cons: dict) -> None:
     """Deterministic hard gates (the ontology decision rubric), enforced in code so neither a model
     mistake nor a prompt injection in a fetched page can accept a company that fails them:
-    US-only, a for-profit stage of Series A-D, and a nonprofit grant above the threshold."""
+    US-only, a for-profit stage of Series A-D, and a nonprofit grant above the threshold. A company with
+    no resolvable name has no identity and cannot be a lead, so it is reviewed out before the rest."""
     if cons["decision"] != "Accepted":
         return
+    if not identity.norm_name(cons["company"]["name"]):
+        _review_out(cons, "company name unresolved (no identity)")
+        return
     country = cons["company"]["country"]
-    if country.strip().lower() not in _US_ALIASES:
+    if not identity.is_us(country):
         _review_out(cons, f"outside the US ({country})")
         return
     rnd = cons.get("round")

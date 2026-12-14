@@ -12,9 +12,10 @@ import yaml
 
 CONFIG = yaml.safe_load((Path(__file__).resolve().parents[2] / "config.yaml").read_text())
 
-# The upsert key: a company's identity is its domain (same as the graph), so a rename never creates
-# a second row and two different companies that happen to share a name never collide.
-_KEY_FIELD = "Domain"
+# The upsert key: a company's identity is its name (same as the graph key's name part — ADR-0020), so
+# a re-run upserts one row per company instead of duplicating it. Accepted leads are all US-scope, so
+# the name alone matches the graph's name+country key (country is constant for accepts).
+_KEY_FIELD = "Company"
 _PARAMS = {"user_field_names": "true"}
 
 
@@ -27,9 +28,10 @@ def _client() -> httpx.Client:
 
 
 def upsert_lead(row: dict) -> None:
-    """Upsert one projected lead row into the table by Domain, so a re-run never duplicates a row.
+    """Upsert one projected lead row into the table by Company name, so a re-run never duplicates a
+    row (ADR-0020).
 
-    Lists the table filtered on the Domain field; PATCHes the existing row if found, else POSTs a new
+    Lists the table filtered on the Company field; PATCHes the existing row if found, else POSTs a new
     one. An empty key fails loud (never a silent create-every-run). The table id comes from config;
     the token comes from the environment (never committed).
     """
@@ -50,7 +52,7 @@ def upsert_lead(row: dict) -> None:
 
 
 def _find_row_id(client: httpx.Client, table: int, key: object) -> int | None:
-    """The id of the existing row for this Domain, or None. Upsert key = the Domain field."""
+    """The id of the existing row for this company, or None. Upsert key = the Company field (ADR-0020)."""
     resp = _send(client, "GET", f"/api/database/rows/table/{table}/",
                  params={**_PARAMS, f"filter__{_KEY_FIELD}__equal": key, "size": 1})
     results = resp.json().get("results") or []

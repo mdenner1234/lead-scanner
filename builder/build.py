@@ -17,7 +17,8 @@ APPEND-ONLY contract, enforced by construction (ADR-0006):
   * ENTITY nodes (Company / Round / Investor) are MERGEd on their canonical key and may accumulate
     the latest resolved view with `ON MATCH SET` (never blanking a known value with an empty one),
     while the immutable Consideration/Round records keep the history. Company keys on its normalized
-    domain, so the same company resolves to ONE node across weeks and spellings.
+    name + country (ADR-0020, superseding the domain key), so the same company resolves to ONE node
+    across weeks and spelling/legal-suffix variants even when the evidence page never prints its domain.
 """
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ from pathlib import Path
 import kuzu
 from jsonschema import Draft202012Validator
 
+from agent import identity
 from agent.tools import baserow
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,8 +47,8 @@ _NODE_DDL = [
     "CREATE NODE TABLE IF NOT EXISTS SearchResult(id STRING, url STRING, title STRING, rank INT64, pursued BOOLEAN, skip_reason STRING, PRIMARY KEY(id))",
     "CREATE NODE TABLE IF NOT EXISTS Source(id STRING, url STRING, fetched_at STRING, http_status INT64, content_hash STRING, excerpt STRING, PRIMARY KEY(id))",
     "CREATE NODE TABLE IF NOT EXISTS Consideration(id STRING, run_id STRING, decision STRING, reason STRING, evidence_state STRING, fit_score DOUBLE, PRIMARY KEY(id))",
-    ("CREATE NODE TABLE IF NOT EXISTS Company(domain STRING, name STRING, country STRING, org_type STRING, website STRING, hq_state STRING, "
-     "design_gap STRING, ux_intensity STRING, company_scale STRING, business_phone STRING, contact_email STRING, aliases STRING[], PRIMARY KEY(domain))"),
+    ("CREATE NODE TABLE IF NOT EXISTS Company(key STRING, domain STRING, name STRING, country STRING, org_type STRING, website STRING, hq_state STRING, "
+     "design_gap STRING, ux_intensity STRING, company_scale STRING, business_phone STRING, contact_email STRING, aliases STRING[], PRIMARY KEY(key))"),
     "CREATE NODE TABLE IF NOT EXISTS Round(id STRING, stage STRING, amount_usd DOUBLE, amount_raw STRING, announced_date STRING, PRIMARY KEY(id))",
     "CREATE NODE TABLE IF NOT EXISTS Investor(name STRING, PRIMARY KEY(name))",
 ]
@@ -68,7 +70,8 @@ _REL_DDL = [
 LOG_NODES = ("Run", "SearchQuery", "SearchResult", "Source", "Consideration")
 
 # Company properties the graph stores, so the Baserow projection is rebuildable FROM the graph.
-_COMPANY_PROPS = ("name", "country", "org_type", "website", "hq_state",
+# `domain` is now a stored attribute (kept when the page prints it), not the identity key (ADR-0020).
+_COMPANY_PROPS = ("domain", "name", "country", "org_type", "website", "hq_state",
                   "design_gap", "ux_intensity", "company_scale", "business_phone", "contact_email")
 
 
@@ -150,18 +153,16 @@ def _s(value: object) -> str:
 
 
 def _norm_domain(domain: object) -> str:
-    """Canonical company identity key: lowercase, no scheme, no leading www., no trailing dot/slash.
-    So acme.com, A.com, www.acme.com and https://acme.com/ all resolve to one Company node."""
+    """Normalize the optional domain ATTRIBUTE: lowercase, no scheme, no leading www., no trailing
+    dot/slash. So acme.com, A.com, www.acme.com and https://acme.com/ store as one value. Returns ""
+    for an absent domain (domain is an attribute now, not the identity key — ADR-0020)."""
     d = _s(domain).strip().lower()
     d = d.removeprefix("https://").removeprefix("http://")
     d = d.split("/")[0].split("?")[0].split("#")[0]   # drop path, query, fragment
     if "@" in d:
         d = d.rsplit("@", 1)[1]                        # drop userinfo
     d = d.split(":")[0]                                # drop port
-    d = d.removeprefix("www.").rstrip(".")
-    if not d:
-        raise ValueError(f"empty or invalid company domain: {domain!r}")
-    return d
+    return d.removeprefix("www.").rstrip(".")
 
 
 def _rid(*parts: object) -> str:
@@ -250,14 +251,19 @@ def _write_run(conn: kuzu.Connection, data: dict) -> None:
                 conn.execute("MATCH (x:SearchResult {id:$id}),(s:Source {id:$sid}) MERGE (x)-[:POINTS_TO]->(s)",
                              {"id": rrid, "sid": url_to_source[res["url"]]})
 
-    seen_domains: set[str] = set()
-    for cons in data.get("considerations", []):
-        domain = _norm_domain(cons["company"]["domain"])
-        if domain in seen_domains:
-            raise ValueError(f"two considerations for one domain in a single run: {domain}")
-        seen_domains.add(domain)
-        _merge_company(conn, cons["company"], domain)
-        cid = _rid(run_id, domain)
+    seen_keys: set[str] = set()
+    for idx, cons in enumerate(data.get("considerations", [])):
+        co = cons["company"]
+        key = identity.company_key(co["name"], co["country"])
+        if not key:
+            # An unnamed/unidentifiable company (always reviewed out): give it a per-consideration key so
+            # two different unnamed companies in one run never collide or silently merge into one node.
+            key = f"unnamed:{run_id}:{idx}"
+        if key in seen_keys:
+            raise ValueError(f"two considerations for one company in a single run: {key}")
+        seen_keys.add(key)
+        _merge_company(conn, co, key)
+        cid = _rid(run_id, key)
         conn.execute(
             "MERGE (x:Consideration {id:$id}) ON CREATE SET x.run_id=$r, x.decision=$d, x.reason=$rs, "
             "x.evidence_state=$es, x.fit_score=$fs",
@@ -266,38 +272,40 @@ def _write_run(conn: kuzu.Connection, data: dict) -> None:
         )
         conn.execute("MATCH (r:Run {run_id:$r}),(x:Consideration {id:$id}) MERGE (r)-[:PRODUCED]->(x)",
                      {"r": run_id, "id": cid})
-        conn.execute("MATCH (x:Consideration {id:$id}),(c:Company {domain:$d}) MERGE (x)-[:ABOUT]->(c)",
-                     {"id": cid, "d": domain})
+        conn.execute("MATCH (x:Consideration {id:$id}),(c:Company {key:$k}) MERGE (x)-[:ABOUT]->(c)",
+                     {"id": cid, "k": key})
         for url in cons.get("cites", []):
             if url in url_to_source:
                 conn.execute("MATCH (x:Consideration {id:$id}),(s:Source {id:$sid}) MERGE (x)-[:CITES]->(s)",
                              {"id": cid, "sid": url_to_source[url]})
         if cons.get("round"):
-            _merge_round(conn, domain, cons["round"], url_to_source)
+            _merge_round(conn, key, cons["round"], url_to_source)
 
 
-def _merge_company(conn: kuzu.Connection, co: dict, domain: str) -> None:
-    """Entity upsert keyed on the normalized DOMAIN. On match, a non-empty incoming value updates the
-    node but a blank one never overwrites a known value; names (and any variant domain) accumulate
-    into `aliases`, which powers dedup across spellings."""
+def _merge_company(conn: kuzu.Connection, co: dict, key: str) -> None:
+    """Entity upsert keyed on the normalized name+country KEY (ADR-0020). On match, a non-empty incoming
+    value updates the node but a blank one never overwrites a known value; the company's name and any
+    domain variant accumulate into `aliases`, which records the spellings seen across weeks. The stored
+    `domain` attribute is normalized here (it is no longer the identity)."""
+    co = {**co, "domain": _norm_domain(co.get("domain"))}      # normalize the optional domain attribute
     cols = ", ".join(f"c.{p}" for p in _COMPANY_PROPS)
-    existing = _rows(conn, f"MATCH (c:Company {{domain:$d}}) RETURN {cols}, c.aliases", {"d": domain})
+    existing = _rows(conn, f"MATCH (c:Company {{key:$k}}) RETURN {cols}, c.aliases", {"k": key})
     prior = existing[0] if existing else [None] * (len(_COMPANY_PROPS) + 1)
     props = {p: (_s(co.get(p)) or _s(prior[i])) for i, p in enumerate(_COMPANY_PROPS)}
 
     prior_aliases = set(prior[-1]) if prior[-1] else set()
-    variants = {props["name"]} | ({_s(co.get("domain")).strip().lower()} if _s(co.get("domain")).strip().lower() != domain else set())
+    variants = {props["name"], props["domain"]}
     aliases = sorted(prior_aliases | {a for a in variants if a})
 
     sets = ", ".join(f"c.{p}=${p}" for p in _COMPANY_PROPS) + ", c.aliases=$aliases"
     conn.execute(
-        f"MERGE (c:Company {{domain:$d}}) ON CREATE SET {sets} ON MATCH SET {sets}",
-        {"d": domain, "aliases": aliases, **props},
+        f"MERGE (c:Company {{key:$k}}) ON CREATE SET {sets} ON MATCH SET {sets}",
+        {"k": key, "aliases": aliases, **props},
     )
 
 
-def _merge_round(conn: kuzu.Connection, domain: str, rnd: dict, url_to_source: dict[str, str]) -> None:
-    rid = _rid(domain, rnd.get("stage"), rnd.get("announced_date"))
+def _merge_round(conn: kuzu.Connection, key: str, rnd: dict, url_to_source: dict[str, str]) -> None:
+    rid = _rid(key, rnd.get("stage"), rnd.get("announced_date"))
     amount = _num(rnd.get("amount_usd"))
     raw = _s(rnd.get("amount_raw"))
     prior = _rows(conn, "MATCH (x:Round {id:$id}) RETURN x.amount_usd, x.amount_raw", {"id": rid})
@@ -309,7 +317,7 @@ def _merge_round(conn: kuzu.Connection, domain: str, rnd: dict, url_to_source: d
         "ON MATCH SET x.amount_usd=$a, x.amount_raw=$ar",
         {"id": rid, "s": _s(rnd.get("stage")), "a": amount, "ar": raw, "d": _s(rnd.get("announced_date"))},
     )
-    conn.execute("MATCH (c:Company {domain:$d}),(x:Round {id:$id}) MERGE (c)-[:RAISED]->(x)", {"d": domain, "id": rid})
+    conn.execute("MATCH (c:Company {key:$k}),(x:Round {id:$id}) MERGE (c)-[:RAISED]->(x)", {"k": key, "id": rid})
     if rnd.get("lead_investor"):
         conn.execute("MERGE (i:Investor {name:$n})", {"n": rnd["lead_investor"]})
         conn.execute("MATCH (x:Round {id:$id}),(i:Investor {name:$n}) MERGE (x)-[:LED_BY]->(i)",
@@ -333,15 +341,15 @@ def _project_baserow(data: dict) -> None:
 
 
 def _to_row(consideration: dict) -> dict:
-    """Map an Accepted Consideration to the Baserow field dict. The normalized Domain is the upsert
-    key (a company's identity; a rename must not create a second row). None-valued fields are dropped
-    so a re-run never blanks an operator's manual edit. Every field here is stored in the graph too,
-    so the projection stays rebuildable FROM the graph (ADR-0006)."""
+    """Map an Accepted Consideration to the Baserow field dict. The Company name is the upsert key (the
+    identity; a re-run must not create a second row — ADR-0020). None-valued fields are dropped so a
+    re-run never blanks an operator's manual edit. Every field here is stored in the graph too, so the
+    projection stays rebuildable FROM the graph (ADR-0006)."""
     co = consideration["company"]
     rnd = consideration.get("round") or {}
     row = {
         "Company": co.get("name"),
-        "Domain": _norm_domain(co.get("domain")),
+        "Domain": _norm_domain(co.get("domain")),             # optional attribute; dropped when absent
         "Website": co.get("website"),
         "Org Type": co.get("org_type"),
         "Country": co.get("country"),

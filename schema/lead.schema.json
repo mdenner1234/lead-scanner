@@ -88,11 +88,11 @@
         "properties": {
           "company": {
             "type": "object",
-            "required": ["name", "domain", "country", "org_type"],
+            "required": ["name", "country", "org_type"],
             "additionalProperties": false,
             "properties": {
               "name": {"type": "string", "minLength": 1},
-              "domain": {"type": "string", "minLength": 1},
+              "domain": {"type": ["string", "null"]},
               "aliases": {"type": "array", "items": {"type": "string"}},
               "country": {"type": "string"},
               "hq_state": {"type": ["string", "null"]},
@@ -122,7 +122,8 @@
               "announced_date": {"type": ["string", "null"], "format": "date"},
               "lead_investor": {"type": ["string", "null"]},
               "participants": {"type": "array", "items": {"type": "string"}},
-              "evidence_url": {"type": "string", "format": "uri", "description": "must appear in sources[]; its excerpt holds the verbatim receipt"}
+              "evidence_url": {"type": "string", "format": "uri", "description": "must appear in sources[]; its excerpt holds the verbatim receipt"},
+              "evidence_quote": {"type": ["string", "null"], "description": "the verbatim funding sentence; the receipt both the write-time gate and the verifier re-fetch and match (ADR-0020)"}
             }
           },
           "founders": {

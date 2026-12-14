@@ -102,7 +102,7 @@ def test_consideration_is_schema_valid_and_cites_the_url():
 
 def test_non_us_company_is_reviewed_out(monkeypatch):
     cons = run._to_consideration(_analysis(
-        {"country": "Canada", "org_type": "for-profit", "stage": "Series A",
+        {"name": "Maplesoft", "country": "Canada", "org_type": "for-profit", "stage": "Series A",
          "amount_raw": "$5M", "amount_usd": 5_000_000},
         {"decision": "Accepted", "reason": "looks good"}), "fintech", URL)
     validate(cons, CONS_SCHEMA)
@@ -112,7 +112,7 @@ def test_non_us_company_is_reviewed_out(monkeypatch):
 
 def test_below_threshold_nonprofit_is_reviewed_out():
     cons = run._to_consideration(_analysis(
-        {"country": "United States", "org_type": "nonprofit", "stage": "Nonprofit (grant-funded)",
+        {"name": "Small Cause Org", "country": "United States", "org_type": "nonprofit", "stage": "Nonprofit (grant-funded)",
          "amount_raw": "$100,000", "amount_usd": 100_000},
         {"decision": "Accepted", "reason": "nice mission"}), "nonprofit-cybersecurity", URL)
     assert cons["decision"] == "ReviewedOut"
@@ -121,7 +121,7 @@ def test_below_threshold_nonprofit_is_reviewed_out():
 
 def test_qualifying_nonprofit_is_accepted():
     cons = run._to_consideration(_analysis(
-        {"country": "United States", "org_type": "nonprofit", "stage": "Nonprofit (grant-funded)",
+        {"name": "Cyber Good Fund", "country": "United States", "org_type": "nonprofit", "stage": "Nonprofit (grant-funded)",
          "amount_raw": "$750,000", "amount_usd": 750_000},
         {"decision": "Accepted", "reason": "grant above threshold"}), "nonprofit-cybersecurity", URL)
     validate(cons, CONS_SCHEMA)
@@ -130,7 +130,7 @@ def test_qualifying_nonprofit_is_accepted():
 
 def test_accepted_forprofit_without_receipt_is_reviewed_out():
     cons = run._to_consideration(_analysis(
-        {"country": "United States", "org_type": "for-profit"},
+        {"name": "No Receipt Inc", "country": "United States", "org_type": "for-profit"},
         {"decision": "Accepted", "reason": "seems fundable"}), "ai-saas", URL)
     assert cons["decision"] == "ReviewedOut"
     assert "Series A-D" in cons["reason"]                           # no round -> stage gate
@@ -138,7 +138,7 @@ def test_accepted_forprofit_without_receipt_is_reviewed_out():
 
 def test_seed_forprofit_is_reviewed_out():
     cons = run._to_consideration(_analysis(
-        {"country": "United States", "org_type": "for-profit", "stage": "Seed",
+        {"name": "Seedling AI", "country": "United States", "org_type": "for-profit", "stage": "Seed",
          "amount_raw": "$2 million"},
         {"decision": "Accepted", "reason": "early but promising"}), "ai-saas", URL)
     assert cons["decision"] == "ReviewedOut"                        # Seed is not in the Accepted rubric
@@ -175,9 +175,9 @@ def test_unparseable_grant_amount_is_reviewed_out():
 
 def test_domain_and_website_never_use_the_publisher_host():
     cons = run._to_consideration(_analysis(
-        {"country": "United States", "org_type": "for-profit"},
+        {"name": "Acme", "country": "United States", "org_type": "for-profit"},
         {"decision": "ReviewedOut", "reason": "n/a"}), "ai-saas", "https://techcrunch.com/2026/x")
-    assert "techcrunch" not in cons["company"]["domain"]      # identity key must not collapse onto the publisher
+    assert cons["company"]["domain"] is None                  # no domain on the page -> null, never the publisher host
     assert cons["company"]["website"] is None
 
 
@@ -215,7 +215,7 @@ def test_consider_receipt_gate_downgrades_when_quote_absent(monkeypatch):
     out = run.RunOutput(run={})
     monkeypatch.setattr(run.fetch, "get", lambda url: _src("a page that no longer states the amount"))
     monkeypatch.setattr(run.openrouter, "extract_and_classify", lambda text, ont: _analysis(
-        {"country": "United States", "org_type": "for-profit", "stage": "Series A",
+        {"name": "Acme", "country": "United States", "org_type": "for-profit", "stage": "Series A",
          "amount_raw": "$12 million", "evidence_quote": "Acme raised a $12 million Series A."},
         {"decision": "Accepted", "reason": "fits"}))
     run._consider(URL, "ai-saas", out)

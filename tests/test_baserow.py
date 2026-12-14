@@ -44,7 +44,7 @@ def test_existing_company_is_updated_not_duplicated(monkeypatch):
     assert calls[-1][1].endswith("/42/")
 
 
-def test_upsert_key_is_the_domain_not_the_name(monkeypatch):
+def test_upsert_key_is_the_company_name(monkeypatch):
     seen = []
 
     def handler(request):
@@ -55,13 +55,13 @@ def test_upsert_key_is_the_domain_not_the_name(monkeypatch):
 
     _install(monkeypatch, handler)
     baserow.upsert_lead({"Domain": "acme.com", "Company": "Acme"})
-    assert seen[0].get("filter__Domain__equal") == "acme.com"       # keyed on Domain, not Company
+    assert seen[0].get("filter__Company__equal") == "Acme"          # keyed on Company name (ADR-0020)
 
 
 def test_empty_key_fails_loud(monkeypatch):
     _install(monkeypatch, lambda r: httpx.Response(200, json={"results": []}))
     with pytest.raises(ValueError, match="upsert key"):             # never a silent create-every-run
-        baserow.upsert_lead({"Company": "No Domain Co"})
+        baserow.upsert_lead({"Domain": "no-name.com"})             # no Company -> no identity key
 
 
 def test_table_id_comes_from_config(monkeypatch):
@@ -74,7 +74,7 @@ def test_table_id_comes_from_config(monkeypatch):
         return httpx.Response(200, json={"id": 1})
 
     _install(monkeypatch, handler)
-    baserow.upsert_lead({"Domain": "newco.com"})
+    baserow.upsert_lead({"Company": "NewCo", "Domain": "newco.com"})
     assert f"/table/{baserow.CONFIG['baserow']['table_id']}/" in seen[0]
 
 
@@ -90,7 +90,7 @@ def test_transient_5xx_is_retried_then_succeeds(monkeypatch):
         return httpx.Response(200, json={"id": 1})
 
     _install(monkeypatch, handler)
-    baserow.upsert_lead({"Domain": "newco.com"})
+    baserow.upsert_lead({"Company": "NewCo", "Domain": "newco.com"})
     assert attempts["GET"] == 2                                     # retried the 503, then succeeded
 
 
@@ -106,20 +106,20 @@ def test_post_is_not_retried(monkeypatch):
 
     _install(monkeypatch, handler)
     with pytest.raises(RuntimeError):
-        baserow.upsert_lead({"Domain": "newco.com"})
+        baserow.upsert_lead({"Company": "NewCo", "Domain": "newco.com"})
     assert posts["n"] == 1                                           # attempted once, never retried
 
 
 def test_hard_4xx_names_the_failing_lead(monkeypatch):
     _install(monkeypatch, lambda r: httpx.Response(400, json={"error": "bad field"}))
-    with pytest.raises(RuntimeError, match="acme.com"):            # error says which lead failed
+    with pytest.raises(RuntimeError, match="Acme"):               # error says which lead failed
         baserow.upsert_lead({"Domain": "acme.com", "Company": "Acme"})
 
 
 def test_missing_token_fails_loud(monkeypatch):
     monkeypatch.delenv("BASEROW_API_TOKEN", raising=False)
     with pytest.raises(KeyError):                                   # never a silent no-op
-        baserow.upsert_lead({"Domain": "newco.com"})
+        baserow.upsert_lead({"Company": "NewCo", "Domain": "newco.com"})
 
 
 def test_projection_upserts_accepted_only(monkeypatch):

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 
+from agent.tools import fetch
 from verifier import verify as V
 
 
@@ -37,6 +38,29 @@ def test_accepted_non_us_is_caught():
     d = copy.deepcopy(_valid_run())
     d["considerations"][0]["company"]["country"] = "United Kingdom"
     assert any("non-US" in m for m in V.check_scope(d))
+
+
+def test_us_alias_is_not_a_scope_violation():
+    # The live-run failure: "US" / "U.S." were flagged non-US by an exact-string compare. The shared
+    # is_us() canonicalizes them, so these must now pass. (Discriminating: revert to == and this fails.)
+    for alias in ["US", "U.S.", "USA", "United States of America"]:
+        d = copy.deepcopy(_valid_run())
+        d["considerations"][0]["company"]["country"] = alias
+        assert V.check_scope(d) == [], alias
+
+
+def test_accepted_without_resolvable_identity_is_caught():
+    d = copy.deepcopy(_valid_run())
+    d["considerations"][0]["company"]["name"] = "(name not found)"
+    assert any("no resolvable identity" in m for m in V.check_identity(d))
+
+
+def test_reviewed_out_without_identity_is_not_a_violation():
+    # Only SHIPPED (Accepted) leads must be identifiable; an unnamed reviewed-out one is fine.
+    d = copy.deepcopy(_valid_run())
+    d["considerations"][0]["decision"] = "ReviewedOut"
+    d["considerations"][0]["company"]["name"] = ""
+    assert V.check_identity(d) == []
 
 
 def test_empty_reason_is_caught():
@@ -130,3 +154,51 @@ def test_unreplayable_history_is_reported_not_raised():
     a_dup = _run("rA", domain="other.com", url="https://other.com/x")
     violations = V.check_append_only_runs([a], [a, a_dup])   # duplicate run_id in the new history
     assert any("not replayable" in m for m in violations)
+
+
+# --- Receipt re-fetch robustness (ADR-0020): verify the verbatim SENTENCE, and never let a bot-hostile
+# evidence site (403/429/robots) fail the build. Discriminating: each test breaks one branch of the rule.
+
+_QUOTE = "Avantos raised a $12 million Series A led by Example Ventures."
+
+
+def _receipt_run() -> dict:
+    d = _valid_run()
+    d["considerations"][0]["round"]["evidence_quote"] = _QUOTE
+    return d
+
+
+def _page(text: str, status: int = 200) -> dict:
+    return {"url": "https://ex.com/news", "fetched_at": "t", "http_status": status,
+            "content_hash": "h", "text": text, "excerpt": ""}
+
+
+def test_receipt_quote_present_on_a_reachable_page_is_clean(monkeypatch):
+    monkeypatch.setattr(fetch, "get", lambda url: _page(f"News. {_QUOTE} More."))
+    assert V.check_receipts_network(_receipt_run()) == []
+
+
+def test_receipt_quote_absent_on_a_reachable_page_is_caught(monkeypatch):
+    monkeypatch.setattr(fetch, "get", lambda url: _page("A page that no longer states the amount."))
+    assert any("not found on a reachable" in m for m in V.check_receipts_network(_receipt_run()))
+
+
+def test_blocked_refetch_non_200_is_not_a_violation(monkeypatch):
+    # A 403/429 rate-limit or bot-block on re-fetch is 'unverifiable here', NOT a contradiction — the
+    # write-time gate already vouched. Discriminating: drop the status guard and this goes red.
+    monkeypatch.setattr(fetch, "get", lambda url: _page("Access denied.", status=403))
+    assert V.check_receipts_network(_receipt_run()) == []
+
+
+def test_refused_refetch_is_not_a_violation(monkeypatch):
+    def _refuse(url):
+        raise fetch.FetchRefused("robots", url)
+    monkeypatch.setattr(fetch, "get", _refuse)
+    assert V.check_receipts_network(_receipt_run()) == []
+
+
+def test_accepted_round_without_a_quote_is_caught(monkeypatch):
+    monkeypatch.setattr(fetch, "get", lambda url: _page(f"News. {_QUOTE}"))
+    d = _receipt_run()
+    d["considerations"][0]["round"]["evidence_quote"] = None    # a shipped round must carry its sentence
+    assert any("no evidence quote" in m for m in V.check_receipts_network(d))
