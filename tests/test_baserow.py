@@ -123,7 +123,7 @@ def test_missing_token_fails_loud(monkeypatch):
 
 
 def test_projection_upserts_accepted_only(monkeypatch):
-    """build._project_baserow projects Accepted leads only, keyed on the normalized Domain, with
+    """build._project_baserow projects Accepted leads only, keyed on the Company name (ADR-0020), with
     None-valued fields dropped so a re-run never blanks an operator's edit."""
     from builder import build
 
@@ -136,7 +136,30 @@ def test_projection_upserts_accepted_only(monkeypatch):
     build._project_baserow(data)
     assert len(rows) == 1                                          # ReviewedOut is not projected
     assert rows[0]["Domain"] == "acme.com" and rows[0]["Company"] == "Acme"
-    assert "Contact Email" not in rows[0]                          # absent fields dropped, not sent as None
+    assert rows[0]["Status"] == "Accepted"                        # decision -> the table's Status option
+    assert "Company Contact Email" not in rows[0]                  # the REAL column; absent field dropped, not None
+
+
+def test_to_row_uses_the_real_table_field_names_and_option_values():
+    """A for-profit Series A lead maps to the actual 'Scanned Leads' column names and single-select option
+    text, and never writes a formula column — the exact failure the first live build hit (ADR-0022)."""
+    from builder import build
+
+    row = build._to_row({
+        "decision": "Accepted", "fit_score": 9, "cites": ["https://x/1", "https://x/2"],
+        "evidence_state": "observed", "reason": "strong",
+        "round": {"stage": "Series A", "amount_raw": "$12M", "amount_usd": 12_000_000,
+                  "announced_date": "2026-12-01", "lead_investor": "Acme VC", "evidence_quote": "raised $12M"},
+        "company": {"name": "Applied Carbon", "org_type": "for-profit", "country": "United States",
+                    "design_gap": "High gap", "ux_intensity": "High", "company_scale": "ICP"},
+    })
+    assert row["Org Type"] == "For-profit"                        # schema "for-profit" -> option "For-profit"
+    assert row["Funding Stage"] == "Series A" and "Stage" not in row       # real column name, not the old one
+    assert row["Lead Investor / Top Funder"] == "Acme VC" and "Lead Investor" not in row
+    assert row["Funding Evidence (Receipt)"] == "raised $12M"
+    assert row["Source Links"] == "https://x/1\nhttps://x/2"      # cites unioned into the one text column
+    assert "Fit Score" not in row                                 # a formula column is never written (400)
+    assert "Evidence URL" not in row and "Amount (USD)" not in row          # old phantom columns are gone
 
 
 def test_projection_folds_two_accepted_outlets_of_one_company_to_one_row(monkeypatch):
@@ -154,3 +177,40 @@ def test_projection_folds_two_accepted_outlets_of_one_company_to_one_row(monkeyp
     ]}
     build._project_baserow(data)
     assert len(rows) == 1 and rows[0]["Company"] == "Acme"         # folded to one, not two divergent rows
+
+
+def test_projection_isolates_one_rejected_lead_but_still_projects_the_rest(monkeypatch):
+    """One lead whose upsert is rejected is skipped, not fatal: the other leads still reach Baserow and the
+    build does not abort (ADR-0022). A single odd row never costs the whole week's projection."""
+    from builder import build
+
+    done = []
+
+    def fake_upsert(row):
+        if row["Company"] == "Bad":
+            raise RuntimeError("400 Bad Request")                 # one lead the API rejects
+        done.append(row["Company"])
+
+    monkeypatch.setattr(build.baserow, "upsert_lead", fake_upsert)
+    data = {"considerations": [
+        {"company": {"name": "Good1", "country": "United States"}, "decision": "Accepted", "cites": []},
+        {"company": {"name": "Bad", "country": "United States"}, "decision": "Accepted", "cites": []},
+        {"company": {"name": "Good2", "country": "United States"}, "decision": "Accepted", "cites": []},
+    ]}
+    build._project_baserow(data)                                  # does not raise
+    assert done == ["Good1", "Good2"]                             # the good leads still landed
+
+
+def test_projection_fails_loud_when_every_lead_is_rejected(monkeypatch):
+    """If EVERY lead's upsert fails, that is a systemic break (bad mapping, auth, outage), not one odd row —
+    the projection raises so it can never silently land zero leads and report success (ADR-0022)."""
+    from builder import build
+
+    monkeypatch.setattr(build.baserow, "upsert_lead",
+                        lambda row: (_ for _ in ()).throw(RuntimeError("400")))
+    data = {"considerations": [
+        {"company": {"name": "A", "country": "United States"}, "decision": "Accepted", "cites": []},
+        {"company": {"name": "B", "country": "United States"}, "decision": "Accepted", "cites": []},
+    ]}
+    with pytest.raises(RuntimeError, match="ALL"):
+        build._project_baserow(data)

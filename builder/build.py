@@ -338,43 +338,65 @@ def _merge_round(conn: kuzu.Connection, key: str, rnd: dict, url_to_source: dict
                      {"id": rid, "sid": url_to_source[ev]})
 
 
+# The single-select Baserow columns whose stored option text differs from our schema's enum value.
+# Every other single-select (Country, Funding Stage, Evidence State, Design Gap Signal, Product UX
+# Intensity, Company Scale) already uses the exact option text our schema emits, so it maps straight
+# through. HQ state is deliberately NOT projected: the table's "State (US — HQ)" is a 50-option select
+# and the model's free-form value would 400 if it did not match an option exactly.
+_ORG_TYPE_TO_SELECT = {"for-profit": "For-profit", "nonprofit": "Nonprofit"}
+_DECISION_TO_STATUS = {"Accepted": "Accepted", "ReviewedOut": "Reviewed Out"}
+
+
 def _project_baserow(data: dict) -> None:
     """Upsert one Baserow row per Accepted company (the browsable current-leads view). Projects the SAME
     folded list the graph is built from (considerations.fold), so a run with one company covered by two
     outlets projects the stronger, cite-unioned record once — the graph and the projection never diverge
-    (ADR-0006/0021)."""
-    for c in considerations.fold(data["considerations"]):
-        if c["decision"] == "Accepted":
+    (ADR-0006/0021).
+
+    Resilient per row (ADR-0022): one lead whose upsert is rejected (a 4xx on a single value) is logged
+    and skipped, never aborting the projection of the rest. A config failure (missing token: KeyError) or
+    an empty key (ValueError) still propagates, and if EVERY lead fails the whole projection fails loud —
+    so a systemic break is never hidden, only a single odd row is tolerated."""
+    accepted = [c for c in considerations.fold(data.get("considerations", [])) if c["decision"] == "Accepted"]
+    failures: list[str] = []
+    for c in accepted:
+        name = c["company"].get("name")
+        try:
             baserow.upsert_lead(_to_row(c))
+        except RuntimeError as exc:                           # a per-lead API rejection (4xx/5xx): isolate it
+            failures.append(f"{name}: {exc}")
+            print(f"  projection: skipped {name!r} ({exc})", file=sys.stderr)
+    if accepted and len(failures) == len(accepted):
+        raise RuntimeError(f"Baserow projection failed for ALL {len(accepted)} leads (systemic): {failures[:3]}")
 
 
 def _to_row(consideration: dict) -> dict:
-    """Map an Accepted Consideration to the Baserow field dict. The Company name is the upsert key (the
-    identity; a re-run must not create a second row — ADR-0020). None-valued fields are dropped so a
-    re-run never blanks an operator's manual edit. Every field here is stored in the graph too, so the
-    projection stays rebuildable FROM the graph (ADR-0006)."""
+    """Map a Consideration to the 'Scanned Leads' Baserow row, using the table's ACTUAL field names and
+    single-select option text (ADR-0022). The Company name is the upsert key (the identity; a re-run must
+    not create a second row — ADR-0020). Formula columns (Unique ID, Fit Score, Fit Score %) are NOT
+    written — Baserow computes them. None/empty fields are dropped so a re-run never blanks an operator's
+    manual edit."""
     co = consideration["company"]
     rnd = consideration.get("round") or {}
     row = {
         "Company": co.get("name"),
+        "Status": _DECISION_TO_STATUS.get(consideration.get("decision")),
         "Domain": _norm_domain(co.get("domain")),             # optional attribute; dropped when absent
         "Website": co.get("website"),
-        "Org Type": co.get("org_type"),
-        "Country": co.get("country"),
-        "HQ State": co.get("hq_state"),
-        "Stage": rnd.get("stage"),
-        "Amount (USD)": rnd.get("amount_usd"),
-        "Amount (raw)": rnd.get("amount_raw"),
-        "Announced": rnd.get("announced_date"),
-        "Lead Investor": rnd.get("lead_investor"),
-        "Design Gap": co.get("design_gap"),
-        "UX Intensity": co.get("ux_intensity"),
+        "Org Type": _ORG_TYPE_TO_SELECT.get(co.get("org_type")),   # schema "for-profit" -> option "For-profit"
+        "Country": co.get("country"),                         # canonical "United States" matches the option
+        "Funding Stage": rnd.get("stage"),
+        "Funding Amount": rnd.get("amount_raw"),              # the verbatim amount (a text column)
+        "Funding Round Date": rnd.get("announced_date"),
+        "Lead Investor / Top Funder": rnd.get("lead_investor"),
+        "Funding Evidence (Receipt)": rnd.get("evidence_quote"),   # the verbatim funding sentence
+        "Evidence State": consideration.get("evidence_state"),
+        "Source Links": "\n".join(consideration.get("cites") or []) or None,
+        "Design Gap Signal": co.get("design_gap"),
+        "Product UX Intensity": co.get("ux_intensity"),
         "Company Scale": co.get("company_scale"),
-        "Fit Score": consideration.get("fit_score"),
-        "Business Phone": co.get("business_phone"),
-        "Contact Email": co.get("contact_email"),
-        "Evidence URL": (consideration.get("cites") or [None])[0],
-        "Reason": consideration.get("reason"),
+        "Business Phone (verified, no cell)": co.get("business_phone"),
+        "Company Contact Email": co.get("contact_email"),
     }
     return {k: v for k, v in row.items() if v is not None and v != ""}
 
