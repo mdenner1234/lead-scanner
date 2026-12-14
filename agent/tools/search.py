@@ -8,6 +8,12 @@ are filtered before anything downstream can open them:
     scraping-prohibited / behind-login sources (Glassdoor, Reddit, bulk LinkedIn) and
     low-signal aggregators never reach the fetch/triage stages,
   * the result count is capped (cost + DoS bound).
+
+Provider: Firecrawl v2 /search (ADR-0018), used SEARCH-ONLY. We never pass scrapeOptions, so
+Firecrawl returns result metadata (url, title, description) and never the page body. Page
+fetching stays in agent/tools/fetch.py (SSRF-hardened, robots-respecting, content-hashed),
+which the write-time receipt gate and the verifier re-fetch — so a single fetcher owns
+provenance (Pattern B). Firecrawl is the "code searches" half only.
 """
 from __future__ import annotations
 
@@ -51,24 +57,27 @@ def _is_banned(hostname: str, banned: set[str]) -> bool:
 
 
 def _provider_search(query_text: str, *, endpoint: str, max_results: int) -> list[dict]:
-    """HTTP call to the search provider (Tavily). Isolated so tests stub it offline.
+    """HTTP call to the search provider (Firecrawl v2 /search). Isolated so tests stub it offline.
 
-    The API key is read from the environment and sent in the request body (Tavily's scheme);
-    it is never placed in the URL or logged. Transient faults are retried; a missing key and a
-    4xx fail fast and loud — never a silent empty result.
+    The API key is read from the environment and sent as a Bearer header (Firecrawl's scheme); it
+    is never placed in the URL or logged. The body stays search-only (no scrapeOptions), so the
+    page body is never pulled here — fetch.py owns fetching. Transient faults are retried; a
+    missing key and a 4xx fail fast and loud — never a silent empty result.
     """
     key = os.environ.get("SEARCH_API_KEY")
     if not key:
         raise RuntimeError("SEARCH_API_KEY is not set (configure the GitHub Actions secret)")
-    body = {"api_key": key, "query": query_text, "max_results": max_results, "search_depth": "basic"}
-    return _shape_results(_post_with_retry(endpoint, body))
+    headers = {"Authorization": f"Bearer {key}"}
+    body = {"query": query_text, "limit": max_results, "sources": [{"type": "web"}]}
+    return _shape_results(_post_with_retry(endpoint, body, headers=headers))
 
 
-def _post_with_retry(endpoint: str, body: dict, *, attempts: int = 3) -> object:
+def _post_with_retry(endpoint: str, body: dict, *, headers: dict | None = None,
+                     attempts: int = 3) -> object:
     """POST with a small backoff on transient faults (connect/timeout/5xx). A 4xx fails fast."""
     for attempt in range(1, attempts + 1):
         try:
-            resp = httpx.post(endpoint, json=body, timeout=60)
+            resp = httpx.post(endpoint, json=body, headers=headers, timeout=60)
             resp.raise_for_status()
             return resp.json()
         except httpx.TransportError:                     # connect/read timeouts, network errors
@@ -82,10 +91,17 @@ def _post_with_retry(endpoint: str, body: dict, *, attempts: int = 3) -> object:
 
 
 def _shape_results(data: object) -> list[dict]:
-    """A sloppy provider (non-dict root or item) yields nothing here, never a crash."""
-    results = data.get("results") if isinstance(data, dict) else None
+    """Firecrawl nests web results under data.web (NOT a flat `results` array). A non-dict root,
+    a missing/null data, or a missing/null web yields nothing here, never a crash. A regression to
+    a flat `results` key (the old Tavily shape) parses to empty — the discriminating test catches
+    it rather than letting a wrong-shape run silently return zero candidates."""
+    web = None
+    if isinstance(data, dict):
+        inner = data.get("data")
+        if isinstance(inner, dict):
+            web = inner.get("web")
     return [
         {"url": r.get("url"), "title": r.get("title")}
-        for r in (results or [])
+        for r in (web or [])
         if isinstance(r, dict)
     ]

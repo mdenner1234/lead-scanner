@@ -13,8 +13,8 @@ model:
   temperature_classify: 0.2
 
 search:
-  provider: "tavily"                   # swappable; must return general web results
-  endpoint: "https://api.tavily.com/search"
+  provider: "firecrawl"                # swappable; must return general web results
+  endpoint: "https://api.firecrawl.dev/v2/search"   # Firecrawl v2 search (ADR-0018)
   max_results_per_query: 10
   # Sources never returned or opened: scraping-prohibited / behind-login / low-signal
   # aggregators. Matched by registrable domain (exact host or subdomain), never substring,

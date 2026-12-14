@@ -30,9 +30,9 @@ returning a malformed record.
 
 ### Security-decision record (OWASP threat model)
 
-- **Surface (step 1):** `get(url)` issues outbound HTTP to URLs selected from Tavily results and
-  model triage; entry = the URL, exit = the HTTP client, trust boundary = our network to the
-  public internet.
+- **Surface (step 1):** `get(url)` issues outbound HTTP to URLs selected from the search provider's
+  results (Firecrawl, ADR-0018) and model triage; entry = the URL, exit = the HTTP client, trust
+  boundary = our network to the public internet.
 - **Threats (step 2):** SSRF to a private/internal host or a cloud-metadata endpoint
   (`169.254.169.254`) — ranked **critical** (credential theft / internal access); a fetched page
   redirecting to an internal target — **critical**; a non-http scheme (`file://`, `gopher://`) —

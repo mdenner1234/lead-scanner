@@ -60,38 +60,44 @@ def test_plan_queries_formats_templates_per_lane():
     assert all(isinstance(q, str) for q in qs)
 
 
-def test_shape_results_tolerates_malformed_provider():
-    # normal
-    assert search._shape_results({"results": [{"url": "https://a.com", "title": "A"}]}) == [
-        {"url": "https://a.com", "title": "A"}
-    ]
-    assert search._shape_results(["not", "a", "dict"]) == []   # non-dict root
-    assert search._shape_results({"results": None}) == []       # results is null
-    assert search._shape_results({}) == []                      # no results key
+def test_shape_results_reads_firecrawl_web_and_tolerates_malformed():
+    # normal: Firecrawl nests web results under data.web
+    assert search._shape_results(
+        {"success": True, "data": {"web": [{"url": "https://a.com", "title": "A"}]}}
+    ) == [{"url": "https://a.com", "title": "A"}]
+    # DISCRIMINATING: a flat `results` key (the old Tavily shape) must parse to empty, so a
+    # regression to the wrong provider shape fails here instead of silently returning no leads.
+    assert search._shape_results({"results": [{"url": "https://a.com", "title": "A"}]}) == []
+    assert search._shape_results(["not", "a", "dict"]) == []        # non-dict root
+    assert search._shape_results({"data": None}) == []             # data is null
+    assert search._shape_results({"data": {"web": None}}) == []    # web is null
+    assert search._shape_results({}) == []                         # no data key
     # non-dict items (string/None/int) are skipped; one good dict survives
-    out = search._shape_results({"results": ["junk", None, 42, {"url": "https://b.com", "title": "B"}]})
+    out = search._shape_results(
+        {"data": {"web": ["junk", None, 42, {"url": "https://b.com", "title": "B"}]}}
+    )
     assert out == [{"url": "https://b.com", "title": "B"}]
 
 
 def test_post_with_retry_recovers_from_transient(monkeypatch):
     calls = {"n": 0}
 
-    def _fake_post(endpoint, json, timeout):
+    def _fake_post(endpoint, json, headers, timeout):
         calls["n"] += 1
         if calls["n"] == 1:
             raise httpx.ConnectError("boom")
-        return httpx.Response(200, json={"results": []}, request=httpx.Request("POST", endpoint))
+        return httpx.Response(200, json={"data": {"web": []}}, request=httpx.Request("POST", endpoint))
 
     monkeypatch.setattr(search.httpx, "post", _fake_post)
     monkeypatch.setattr(search.time, "sleep", lambda _s: None)
-    assert search._post_with_retry("https://x.invalid", {}, attempts=3) == {"results": []}
+    assert search._post_with_retry("https://x.invalid", {}, attempts=3) == {"data": {"web": []}}
     assert calls["n"] == 2                                      # retried once, then succeeded
 
 
 def test_post_with_retry_fails_fast_on_4xx(monkeypatch):
     calls = {"n": 0}
 
-    def _fake_post(endpoint, json, timeout):
+    def _fake_post(endpoint, json, headers, timeout):
         calls["n"] += 1
         return httpx.Response(404, request=httpx.Request("POST", endpoint))
 
