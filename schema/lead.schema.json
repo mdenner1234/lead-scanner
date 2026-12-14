@@ -55,7 +55,8 @@
                 "title": {"type": "string"},
                 "rank": {"type": "integer"},
                 "pursued": {"type": "boolean"},
-                "skip_reason": {"type": "string"}
+                "skip_reason": {"type": "string"},
+                "fetch_skipped": {"type": "string", "description": "why a PURSUED result produced no Source: the fetch was refused (paywall/robots/SSRF). Pursued-with-fetch_skipped satisfies completeness (ADR-0021)."}
               }
             }
           }

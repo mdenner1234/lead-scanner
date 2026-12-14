@@ -33,7 +33,7 @@ from pathlib import Path
 import kuzu
 from jsonschema import Draft202012Validator
 
-from agent import identity
+from agent import considerations, identity
 from agent.tools import baserow
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -251,8 +251,13 @@ def _write_run(conn: kuzu.Connection, data: dict) -> None:
                 conn.execute("MATCH (x:SearchResult {id:$id}),(s:Source {id:$sid}) MERGE (x)-[:POINTS_TO]->(s)",
                              {"id": rrid, "sid": url_to_source[res["url"]]})
 
+    # Fold same-company considerations BEFORE writing so ANY committed run stays replayable — the research
+    # job commits its JSON even when verify is red, so a run with the same company covered by two outlets
+    # can already be in history (ADR-0021). The producer folds too; this is the guarantee for history that
+    # is already committed. Named duplicates are gone after this, so the key-collision guard below is a
+    # post-fold invariant that can only fire on a fold regression, never on normal data.
     seen_keys: set[str] = set()
-    for idx, cons in enumerate(data.get("considerations", [])):
+    for idx, cons in enumerate(considerations.fold(data.get("considerations", []))):
         co = cons["company"]
         key = identity.company_key(co["name"], co["country"])
         if not key:
@@ -334,8 +339,11 @@ def _merge_round(conn: kuzu.Connection, key: str, rnd: dict, url_to_source: dict
 
 
 def _project_baserow(data: dict) -> None:
-    """Upsert one Baserow row per Accepted company (the browsable current-leads view)."""
-    for c in data["considerations"]:
+    """Upsert one Baserow row per Accepted company (the browsable current-leads view). Projects the SAME
+    folded list the graph is built from (considerations.fold), so a run with one company covered by two
+    outlets projects the stronger, cite-unioned record once — the graph and the projection never diverge
+    (ADR-0006/0021)."""
+    for c in considerations.fold(data["considerations"]):
         if c["decision"] == "Accepted":
             baserow.upsert_lead(_to_row(c))
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 from jsonschema import validate
 
-from agent import run
+from agent import considerations, run
 from agent.tools import openrouter
 
 CONS_SCHEMA = run.SCHEMA["properties"]["considerations"]["items"]
@@ -209,6 +209,56 @@ def test_consider_records_exactly_one_consideration(monkeypatch):
     assert len(out.considerations) == 1                            # UC#5: one record even when passed
     assert len(out.sources) == 1
     assert out.considerations[0]["decision"] == "ReviewedOut"
+
+
+def test_consider_returns_refusal_reason_on_a_blocked_fetch(monkeypatch):
+    out = run.RunOutput(run={})
+    def _refuse(url):
+        raise run.fetch.FetchRefused("paywall", url)
+    monkeypatch.setattr(run.fetch, "get", _refuse)
+    reason = run._consider(URL, "ai-saas", out)
+    assert reason == "paywall"                                     # caller records it so pursued != missing-Source
+    assert out.considerations == [] and out.sources == []
+
+
+# --- run-level dedup: one consideration per company per run (ADR-0021) --------------------
+
+def _c(name, *, decision="ReviewedOut", cites, fit=None, country="United States"):
+    c = {"company": {"name": name, "domain": None, "country": country, "org_type": "for-profit"},
+         "decision": decision, "reason": "r", "evidence_state": "observed", "cites": list(cites)}
+    if fit is not None:
+        c["fit_score"] = fit
+    return c
+
+
+def test_dedup_folds_two_considerations_for_one_company_and_unions_cites():
+    folded = considerations.fold([
+        _c("Common Good Cyber Fund", cites=["https://a.com/x"]),
+        _c("Common Good Cyber Fund", cites=["https://b.com/y"]),   # same key: two outlets, one company
+    ])
+    assert len(folded) == 1                                        # one record, not a double-count / graph collision
+    assert folded[0]["cites"] == ["https://a.com/x", "https://b.com/y"]   # every source stays linked
+
+
+def test_dedup_keeps_the_accepted_outcome_over_reviewed_out():
+    folded = considerations.fold([
+        _c("Acme", decision="ReviewedOut", cites=["u1"]),
+        _c("Acme", decision="Accepted", cites=["u2"]),
+    ])
+    assert len(folded) == 1 and folded[0]["decision"] == "Accepted"   # the stronger outcome wins
+
+
+def test_dedup_never_folds_unnamed_companies():
+    folded = considerations.fold([
+        _c("(name not found)", cites=["u1"]),
+        _c("", cites=["u2"]),
+    ])
+    assert len(folded) == 2                                        # no identity -> never the same company
+
+
+def test_dedup_keeps_two_genuinely_different_companies():
+    folded = considerations.fold([_c("Avantos", cites=["u1"]), _c("Blue Origin", cites=["u2"])])
+    assert len(folded) == 2
 
 
 def test_consider_receipt_gate_downgrades_when_quote_absent(monkeypatch):

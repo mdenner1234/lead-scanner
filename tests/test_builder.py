@@ -1,4 +1,4 @@
-"""Builder tests over a REAL temporary Kuzu graph (append-only log + domain dedup).
+"""Builder tests over a REAL temporary Kuzu graph (append-only log + name+country dedup).
 
 No network and no committed graph: each test builds into tmp_path, so the append-only and identity
 guarantees are exercised against the actual graph engine, not a mock.
@@ -106,11 +106,15 @@ def test_round_amount_updates_on_a_later_correction(tmp_path):
     assert len(rounds) == 1 and rounds[0] == [12_000_000.0, "$12M"]    # one round, corrected amount
 
 
-def test_two_considerations_for_one_company_in_a_run_is_refused(tmp_path):
+def test_two_considerations_for_one_company_in_a_run_fold_to_one_node(tmp_path):
     g = tmp_path / "g"
-    with pytest.raises(ValueError, match="two considerations for one company"):
-        # same name folds to one key -> a double-count in one run; the cid would collide, so fail loud
-        build.write_graph(_run("r1", [_cons(name="Acme"), _cons(name="Acme, Inc.")]), g)
+    # Two outlets cover one company in one run. The builder FOLDS them (ADR-0021) instead of crashing, so
+    # a committed run that already contains the duplicate (the research job commits before verify) stays
+    # replayable. One Company node, one Consideration node, both cites retained.
+    build.write_graph(_run("r1", [_cons(name="Acme", cites=["https://a/x"]),
+                                  _cons(name="Acme, Inc.", cites=["https://b/y"])]), g)
+    assert [r[0] for r in _read(g, "MATCH (c:Company) RETURN c.key")] == ["acme|united states"]
+    assert len(_read(g, "MATCH (x:Consideration) RETURN x.id")) == 1   # no (run, key) collision
 
 
 def test_graph_links_consideration_company_round_and_investor(tmp_path):
@@ -181,10 +185,12 @@ def test_rebuild_is_repeatable_and_atomic(tmp_path):
     build.rebuild(runs_dir=runs, graph_dir=g, project_latest=False)       # B1: a second rebuild must not crash
     assert {r[0] for r in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}
 
-    # A poison-pill committed run (two considerations for one company) fails loud and leaves the good graph intact.
+    # A poison-pill committed run (a duplicate run_id, which can never be a legitimate append) fails loud
+    # and leaves the good graph intact. (Within-run same-company duplicates are NOT poison anymore — the
+    # builder folds them, ADR-0021 — so the fail-loud/atomicity guarantee is tested with a run_id clash.)
     (runs / "20260115.json").write_text(
-        json.dumps(_valid("r3", [_vcons("acme.com"), _vcons("beta.com")])), encoding="utf-8")  # both name "Acme"
-    with pytest.raises(ValueError, match="two considerations"):
+        json.dumps(_valid("r2", [_vcons("dup.com")])), encoding="utf-8")   # run_id r2 is already in history
+    with pytest.raises(ValueError, match="written once"):
         build.rebuild(runs_dir=runs, graph_dir=g, project_latest=False)
     assert {r[0] for r in _read(g, "MATCH (x:Consideration) RETURN x.run_id")} == {"r1", "r2"}  # unchanged
 

@@ -28,7 +28,7 @@ import httpx
 import yaml
 from jsonschema import validate
 
-from agent import identity
+from agent import considerations, identity
 from agent.tools import fetch, openrouter, search
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,17 +87,27 @@ def run() -> RunOutput:
             }
             # model triages which results are worth opening (reasons, fetches nothing)
             triage = _triage(query_text, results, stats)
+            result_by_url: dict[str, dict] = {}
             for r in results:
                 pursued = r["url"] in triage["pursue"]
-                qrec["results"].append({
+                rd = {
                     "url": r["url"], "title": r.get("title"), "rank": r.get("rank"),
                     "pursued": pursued,
                     **({"skip_reason": triage["skip"].get(r["url"], "not prioritized")} if not pursued else {}),
-                })
+                }
+                qrec["results"].append(rd)
+                result_by_url[r["url"]] = rd
             out.queries.append(qrec)
 
             for url in triage["pursue"]:
-                _consider(url, lane, out, stats)
+                refused = _consider(url, lane, out, stats)
+                if refused and url in result_by_url:
+                    # A pursued result the fetch refused (paywall/robots/SSRF) legitimately yields no
+                    # Source; record WHY so the pursued->Source invariant becomes pursued->(Source OR a
+                    # recorded refusal), not a red build on a bot-hostile site (ADR-0021).
+                    result_by_url[url]["fetch_skipped"] = refused
+
+    out.considerations = considerations.fold(out.considerations)     # one record per company per run
 
     # Fail CLOSED on a total model outage: if every model call failed, do not commit a degraded,
     # near-empty run as a success (that would silently ship an empty list). A PARTIAL failure is
@@ -134,20 +144,23 @@ def _triage(query_text: str, results: list[dict], stats: dict) -> dict:
         return {"pursue": [], "skip": {r["url"]: f"triage unavailable: {str(exc)[:200]}" for r in results}}
 
 
-def _consider(url: str, lane: str, out: RunOutput, stats: dict | None = None) -> None:
+def _consider(url: str, lane: str, out: RunOutput, stats: dict | None = None) -> str | None:
     """Fetch a company source, have the model extract+classify, apply the receipt gate.
 
     A model failure on this one URL is ISOLATED: the fetched source is still recorded and the URL simply
     yields no consideration (the same outcome as a fetch refusal), so one bad call cannot abort the run.
     No company is invented from a failed analysis. `stats` carries the run-level model-health counters;
     a direct unit-test caller that only exercises the decision logic may omit it.
+
+    Returns the fetch-refusal reason (a short kind like "robots"/"paywall"/"ssrf") when the page could not
+    be opened, so the caller can record it on the pursued result; returns None otherwise.
     """
     if stats is None:
         stats = {"model_calls": 0, "model_fail": 0}
     try:
         src = fetch.get(url)                              # code fetches
-    except fetch.FetchRefused:
-        return                                            # robots/SSRF/scheme: this URL yields nothing
+    except fetch.FetchRefused as exc:
+        return exc.reason or "fetch refused"              # paywall/robots/SSRF: no Source, record the kind
     text = src.pop("text")                                # keep for analysis; persist excerpt, not text
     stats["model_calls"] += 1
     try:

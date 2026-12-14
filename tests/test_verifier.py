@@ -75,6 +75,22 @@ def test_pursued_result_without_source_is_caught():
     assert any("no Source" in m for m in V.check_completeness(d))
 
 
+def test_pursued_with_recorded_fetch_refusal_is_not_a_violation():
+    # A paywalled/bot-blocked pursued result that records WHY it had no Source must not fail the build
+    # (ADR-0021). Discriminating: drop the fetch_skipped clause in check_completeness and this goes red.
+    d = copy.deepcopy(_valid_run())
+    d["sources"] = []
+    d["queries"][0]["results"][0]["fetch_skipped"] = "paywall"
+    assert V.check_completeness(d) == []
+
+
+def test_pursued_with_blank_fetch_skipped_is_still_caught():
+    d = copy.deepcopy(_valid_run())
+    d["sources"] = []
+    d["queries"][0]["results"][0]["fetch_skipped"] = "   "          # a non-reason does not excuse it
+    assert any("no Source" in m for m in V.check_completeness(d))
+
+
 def test_accepted_without_cited_evidence_is_caught():
     d = copy.deepcopy(_valid_run())
     d["considerations"][0]["cites"] = []

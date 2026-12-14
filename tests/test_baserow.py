@@ -137,3 +137,20 @@ def test_projection_upserts_accepted_only(monkeypatch):
     assert len(rows) == 1                                          # ReviewedOut is not projected
     assert rows[0]["Domain"] == "acme.com" and rows[0]["Company"] == "Acme"
     assert "Contact Email" not in rows[0]                          # absent fields dropped, not sent as None
+
+
+def test_projection_folds_two_accepted_outlets_of_one_company_to_one_row(monkeypatch):
+    """One company covered by two outlets in one run must project ONE row, the same folded record the graph
+    is built from — the projection reads through considerations.fold, not the raw list (ADR-0021)."""
+    from builder import build
+
+    rows = []
+    monkeypatch.setattr(build.baserow, "upsert_lead", lambda row: rows.append(row))
+    data = {"considerations": [
+        {"company": {"name": "Acme", "domain": "acme.com", "country": "United States"},
+         "decision": "Accepted", "reason": "r", "cites": ["https://a/x"]},
+        {"company": {"name": "Acme, Inc.", "domain": "acme.com", "country": "United States"},
+         "decision": "Accepted", "reason": "r", "cites": ["https://b/y"]},   # same company, second outlet
+    ]}
+    build._project_baserow(data)
+    assert len(rows) == 1 and rows[0]["Company"] == "Acme"         # folded to one, not two divergent rows

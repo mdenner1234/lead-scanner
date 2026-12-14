@@ -45,8 +45,11 @@ def check_completeness(d: dict) -> list[Violation]:
     urls = {s["url"] for s in d["sources"]}
     for q in d["queries"]:
         for r in q["results"]:
-            if r["pursued"] and r["url"] not in urls:
-                v.append(f"completeness: pursued result has no Source: {r['url']}")
+            # A pursued result must have a Source, UNLESS the fetch was legitimately refused (paywall/
+            # robots/SSRF) and that reason is recorded — otherwise one bot-hostile result fails the build
+            # (ADR-0021). A pursued result with neither a Source nor a recorded refusal is a real gap.
+            if r["pursued"] and r["url"] not in urls and not (r.get("fetch_skipped") or "").strip():
+                v.append(f"completeness: pursued result has no Source and no fetch_skipped reason: {r['url']}")
     for c in d["considerations"]:
         if c["decision"] not in ("Accepted", "ReviewedOut"):
             v.append(f"completeness: bad decision for {c['company']['name']}: {c['decision']}")
