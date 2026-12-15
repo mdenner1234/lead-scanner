@@ -1,0 +1,2811 @@
+{
+  "run": {
+    "run_id": "20261215-000129",
+    "started_at": "2026-12-15T00:01:29.989840+00:00",
+    "model": "deepseek/deepseek-v4-flash-0731",
+    "config_hash": "462ca2a8ab384d1a",
+    "lane_set": [
+      "healthtech",
+      "fintech",
+      "ai-saas",
+      "vertical-saas",
+      "climate-robotics-logistics",
+      "edtech-media",
+      "nonprofit-cybersecurity"
+    ],
+    "counts": {
+      "queries": 28,
+      "results": 273,
+      "fetched": 22,
+      "considered": 21,
+      "accepted": 0,
+      "reviewed_out": 21,
+      "model_calls": 50,
+      "model_failures": 3
+    }
+  },
+  "queries": [
+    {
+      "query_id": "02e424cf6ac5",
+      "text": "healthtech startup raises Series A funding United States",
+      "lane": "healthtech",
+      "issued_at": "2026-12-15T00:01:31.689510+00:00",
+      "results": [
+        {
+          "url": "https://www.fiercehealthcare.com/health-tech/fierce-healthcare-fundraising-tracker-26",
+          "title": "Funding Tracker '26: Ours Privacy, Arintra and Happy Health",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Aggregator/tracker of multiple funding rounds, not a specific startup announcement."
+        },
+        {
+          "url": "https://www.ycombinator.com/companies/industry/Health%20Tech",
+          "title": "Health Tech Startups funded by Y Combinator (YC) 2026",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Directory of YC-funded startups, not a specific Series A raise."
+        },
+        {
+          "url": "https://www.holoniq.com/healthtech-unicorns",
+          "title": "The Complete List of Global Health Tech Unicorns",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "List/aggregator of unicorns, not a specific funding announcement."
+        },
+        {
+          "url": "https://www.fundedstartupsdaily.com/raises/healthtech/",
+          "title": "267 HealthTech Startups Funded in 2026 - Founders, Rounds, Contacts",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of funded startups."
+        },
+        {
+          "url": "https://waveup.com/industry/healthtech/",
+          "title": "Healthcare Startup Funding in 2026: Who Invests",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Industry report/aggregator on healthcare funding, not a specific startup."
+        },
+        {
+          "url": "https://seedtable.com/best-healthtech-startups-in-los-angeles",
+          "title": "Best Healthtech Startups in Los Angeles (2026)",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Directory/list of startups, not a funding announcement."
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a-healthcare",
+          "title": "35+ Series A Healthcare Startups Funded (2026)",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of Series A healthcare startups."
+        },
+        {
+          "url": "https://www.rocketsdr.ai/funded-startups/healthtech",
+          "title": "Recently Funded Healthtech Startups: 294 (Dec 2026)",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of recently funded healthtech startups."
+        },
+        {
+          "url": "https://www.crunchbase.com/hub/health-care-startups",
+          "title": "List of top Health Care Startups (Top 10K) - Crunchbase Hub Profile",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Crunchbase hub/directory, not a specific funding announcement."
+        }
+      ]
+    },
+    {
+      "query_id": "53be597eef49",
+      "text": "healthtech startup raises Series B funding United States",
+      "lane": "healthtech",
+      "issued_at": "2026-12-15T00:01:37.781453+00:00",
+      "results": [
+        {
+          "url": "https://www.fiercehealthcare.com/health-tech/fierce-healthcare-fundraising-tracker-26",
+          "title": "Funding Tracker '26: Ours Privacy, Arintra and Happy Health",
+          "rank": 1,
+          "pursued": true
+        },
+        {
+          "url": "https://seedtable.com/best-health-tech-startups-in-united-states",
+          "title": "Best Health Tech Startups in United States (2026)",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Directory/list of startups, not a specific Series B funding announcement"
+        },
+        {
+          "url": "https://www.holoniq.com/healthtech-unicorns",
+          "title": "The Complete List of Global Health Tech Unicorns",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Global unicorn list, not focused on US Series B raises"
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a-healthcare",
+          "title": "35+ Series A Healthcare Startups Funded (2026)",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Series A list, not Series B, and lead-generation directory"
+        },
+        {
+          "url": "https://waveup.com/industry/healthtech/",
+          "title": "Healthcare Startup Funding in 2026: Who Invests",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Market overview/aggregator, not a specific funding announcement"
+        },
+        {
+          "url": "https://www.fundedstartupsdaily.com/raises/healthtech/",
+          "title": "267 HealthTech Startups Funded in 2026 - Founders, Rounds, Contacts",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Aggregator directory of funded startups, low signal"
+        },
+        {
+          "url": "https://www.ycombinator.com/companies/industry/Health%20Tech",
+          "title": "Health Tech Startups funded by Y Combinator (YC) 2026",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory of YC companies, not a Series B raise announcement"
+        },
+        {
+          "url": "https://www.signalfire.com/blog/20-most-funded-startups-transforming-healthcare",
+          "title": "Fierce and SignalFire's Healthtech 20: The most-funded startups ...",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "List of most-funded startups, not specifically Series B"
+        },
+        {
+          "url": "https://www.failory.com/startups/health-care",
+          "title": "Top 100 Health Care Startups to Watch in 2026",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory/list of startups to watch, not a funding announcement"
+        },
+        {
+          "url": "https://projectstartups.com/pages/healthcare-series-b/",
+          "title": "Healthcare Series B Recently Funded Startups",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of Series B startups, not a credible primary announcement"
+        }
+      ]
+    },
+    {
+      "query_id": "3f4d9ed2ec67",
+      "text": "healthtech company Series C or Series D funding round United States",
+      "lane": "healthtech",
+      "issued_at": "2026-12-15T00:01:48.594080+00:00",
+      "results": [
+        {
+          "url": "https://www.fiercehealthcare.com/health-tech/fierce-healthcare-fundraising-tracker-26",
+          "title": "Funding Tracker '26: Ours Privacy, Arintra and Happy Health",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Funding tracker/roundup, aggregator"
+        },
+        {
+          "url": "https://topstartups.io/?industries=Healthcare",
+          "title": "169 Healthcare Startups Funded by Sequoia, YC, A16Z (2026)",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Startup directory"
+        },
+        {
+          "url": "https://www.rocketsdr.ai/funded-startups/healthtech",
+          "title": "Recently Funded Healthtech Startups: 300 (Dec 2026)",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory of funded startups"
+        },
+        {
+          "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-health-ai-judi-filevine/",
+          "title": "The Week's 10 Biggest Funding Rounds: Health And AI Lead For ...",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Aggregator of weekly funding rounds, not a specific Series C/D healthtech announcement"
+        },
+        {
+          "url": "https://waveup.com/industry/healthtech/",
+          "title": "Healthcare Startup Funding in 2026: Who Invests",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Industry funding report/aggregator"
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a-healthcare",
+          "title": "35+ Series A Healthcare Startups Funded (2026)",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Series A specific, not C/D; directory"
+        },
+        {
+          "url": "https://www.excedr.com/resources/series-funding-explained",
+          "title": "What Is Series A, B, & C Funding? Series Funding Explained",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Educational explainer, not a funding announcement"
+        },
+        {
+          "url": "https://projectstartups.com/pages/series-c/",
+          "title": "Series C Recently Funded Startups",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Directory of Series C startups"
+        },
+        {
+          "url": "https://www.fundedstartupsdaily.com/raises/healthtech/",
+          "title": "267 HealthTech Startups Funded in 2026 - Founders, Rounds, Contacts",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of funded startups"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=G76hW51wRT0",
+          "title": "Startup Funding Stages: Series A, B, C Explained",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Educational video, off-topic"
+        }
+      ]
+    },
+    {
+      "query_id": "ee806e28a2a0",
+      "text": "healthtech nonprofit awarded grant United States",
+      "lane": "healthtech",
+      "issued_at": "2026-12-15T00:01:58.556151+00:00",
+      "results": [
+        {
+          "url": "https://www.astrazeneca-us.com/sustainability/healthcare-foundation.html",
+          "title": "AstraZeneca Foundation",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Corporate funder page, not a specific award announcement for a healthtech nonprofit."
+        },
+        {
+          "url": "https://newyork.grantwatch.com/cat/14/health-and-medical-grants.html",
+          "title": "Healthcare Grants (2026) | Medical & Health Funding in New York ...",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of grants, not a specific award."
+        },
+        {
+          "url": "https://www.instrumentl.com/browse-grants/grants-for-nonprofit-healthcare-programs",
+          "title": "1385+ Active Grants for Nonprofit Healthcare Programs in The U.S.",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of grants, not a specific award."
+        },
+        {
+          "url": "https://www.grants.gov/learn-grants/grant-making-agencies/u-s-department-of-health-and-human-services-hhs",
+          "title": "U.S. Department of Health and Human Services (HHS)",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Informational page about HHS as a grant-making agency, not a specific award."
+        },
+        {
+          "url": "https://taggs.hhs.gov/",
+          "title": "HHS TAGGS: Government Grants - Federal Funds Awarded",
+          "rank": 5,
+          "pursued": true
+        },
+        {
+          "url": "https://www.unitedhealthgroup.com/uhg/people-and-culture/our-foundations.html",
+          "title": "United Health Foundation",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Corporate foundation page, not a specific award announcement."
+        },
+        {
+          "url": "https://arrotek.com/en/complete-guide-to-medical-device-funding-opportunities-in-the-usa/",
+          "title": "Complete Guide to Medical Device Funding Opportunities in the USA",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Guide to medical device funding, not about healthtech nonprofit grants."
+        },
+        {
+          "url": "https://www.christopherreeve.org/todays-care/get-support/grants-for-non-profits/program-overview/",
+          "title": "Program overview",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Nonprofit's grant program for other nonprofits, not a specific healthtech award."
+        },
+        {
+          "url": "https://new-york.thegrantportal.com/technology",
+          "title": "Grants for Technology in New York",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory of technology grants, not a specific award."
+        },
+        {
+          "url": "https://data.hrsa.gov/topics/grants/grants-dashboard",
+          "title": "Grants Dashboard",
+          "rank": 10,
+          "pursued": true
+        }
+      ]
+    },
+    {
+      "query_id": "702108fc3038",
+      "text": "fintech startup raises Series A funding United States",
+      "lane": "fintech",
+      "issued_at": "2026-12-15T00:02:52.059224+00:00",
+      "results": [
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a-fintech",
+          "title": "19+ Series A FinTech Startups Funded (2026)",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of funded startups, not a specific announcement"
+        },
+        {
+          "url": "https://news.crunchbase.com/fintech/global-startup-venture-funding-up-deals-down-q1-2026/",
+          "title": "Fintech Startups Globally Raise More Money In Far Fewer Deals In Q1 2026",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Global funding trends article, not a US-specific Series A announcement"
+        },
+        {
+          "url": "https://topstartups.io/?industries=FinTech",
+          "title": "171 FinTech Startups Funded by Sequoia, YC, A16Z (2026)",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of startups"
+        },
+        {
+          "url": "https://newmarketpitch.com/blogs/news/fintech-top-startups-fundraising",
+          "title": "What are the top FinTech startups by total funding raised?",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Article on top startups by funding, not a specific Series A"
+        },
+        {
+          "url": "https://growthlist.co/series-a-startups/",
+          "title": "Series A Startups 2026: 11130+ Funded List",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of Series A startups"
+        },
+        {
+          "url": "https://www.everythingstartups.com/new-fintech-vc-funds",
+          "title": "New Fintech VC Funds 2026 | Every Fund That Just Raised",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "About VC funds raising money, not fintech startups"
+        },
+        {
+          "url": "https://projectstartups.com/pages/fintech-united-states/",
+          "title": "Fintech Startups in the United States",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory of fintech startups in the US"
+        },
+        {
+          "url": "https://www.forbes.com/sites/zennonkapron/2026/04/01/why-the-2026-fintech-funding-boom-is-about-more-than-ai/",
+          "title": "Why The 2026 Fintech Funding Boom Is About More Than AI",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "General funding boom article, not a specific Series A"
+        },
+        {
+          "url": "https://aifundingtracker.com/fintech-startups-funding-stats/",
+          "title": "Fintech Startups: $28.6B H1 Funding and 7 Recent Rounds",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Aggregator of funding stats and rounds, not a specific company"
+        },
+        {
+          "url": "https://www.fintechfutures.com/ai-in-fintech/new-york-based-fintech-avantos-raises-25m-series-a",
+          "title": "New York-based fintech Avantos raises $25m Series A",
+          "rank": 10,
+          "pursued": true
+        }
+      ]
+    },
+    {
+      "query_id": "c5ab2fac5bb7",
+      "text": "fintech startup raises Series B funding United States",
+      "lane": "fintech",
+      "issued_at": "2026-12-15T00:03:04.096181+00:00",
+      "results": [
+        {
+          "url": "https://leadmagic.io/funded-startups/series-b-fintech",
+          "title": "14+ Series B FinTech Startups Funded (2026)",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator listing, not a specific funding announcement"
+        },
+        {
+          "url": "https://newmarketpitch.com/blogs/news/fintech-top-startups-fundraising",
+          "title": "What are the top FinTech startups by total funding raised?",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Blog/aggregator about top startups, not a Series B raise"
+        },
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20B",
+          "title": "Top Series B Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of Series B startups"
+        },
+        {
+          "url": "https://tracxn.com/d/explore/fintech-startups-in-united-states/__38FtfxfYPbd2pJZUtqxChyp8GMGu7eaRQpOCLB_rZcs",
+          "title": "List of 55.2k FinTech Startups in United States & Market Trends (Nov 2026)",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of fintech startups"
+        },
+        {
+          "url": "https://seedtable.com/best-finance-startups-in-united-states",
+          "title": "Best Finance Startups in United States (2026)",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of finance startups"
+        },
+        {
+          "url": "https://www.cbinsights.com/research/fintech-startups-us-map/",
+          "title": "The United States Of Fintech Startups & Companies | CB Insights Research",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Research/map, not a specific Series B raise"
+        },
+        {
+          "url": "https://projectstartups.com/pages/fintech-series-b/",
+          "title": "Fintech Series B Recently Funded Startups",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of recently funded startups"
+        },
+        {
+          "url": "https://dealroom.co/lists/fintech-startups-united-states/",
+          "title": "Top Fintech startups in United States (50)",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of top fintech startups"
+        },
+        {
+          "url": "https://www.forbes.com/lists/fintech50/",
+          "title": "Forbes 2026 Fintech 50 | The Top Fintech Companies & Startups",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "List/aggregator, not a specific Series B raise"
+        },
+        {
+          "url": "https://www.startupblink.com/top-startups/united-states/fintech",
+          "title": "Top Fintech Startups in United States",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of top fintech startups"
+        }
+      ]
+    },
+    {
+      "query_id": "36039baad2c0",
+      "text": "fintech company Series C or Series D funding round United States",
+      "lane": "fintech",
+      "issued_at": "2026-12-15T00:03:08.302742+00:00",
+      "results": [
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20C",
+          "title": "Top Series C Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of startups, not a specific fintech funding announcement"
+        },
+        {
+          "url": "https://www.investopedia.com/articles/personal-finance/102015/series-b-c-funding-what-it-all-means-and-how-it-works.asp",
+          "title": "What Is Series Funding A, B, and C?",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "General educational article, not a specific company funding round"
+        },
+        {
+          "url": "https://dealroom.net/faq/funding-stages",
+          "title": "Startup Funding Stages: Pre-Seed to Series E (2026) - DealRoom.net",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "General funding stages explainer, not a specific fintech company"
+        },
+        {
+          "url": "https://carta.com/learn/startups/fundraising/series-a/",
+          "title": "Series A Funding: How to Raise Your First Priced Round",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "General Series A guide, off-topic for Series C/D fintech"
+        },
+        {
+          "url": "https://found.com/series-c",
+          "title": "Announcing our Series C",
+          "rank": 5,
+          "pursued": true
+        },
+        {
+          "url": "https://www.startups.com/articles/series-funding-a-b-c-d-e",
+          "title": "Series A, B, C, D, and E Funding: How It Works",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "General explainer, not a specific company funding round"
+        },
+        {
+          "url": "https://projectstartups.com/pages/fintech-series-c/",
+          "title": "Fintech Series C Recently Funded Startups",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "not prioritized"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Venture_round",
+          "title": "Venture round",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "General encyclopedia article, not a specific company funding round"
+        },
+        {
+          "url": "https://growthlist.co/series-a-startups/",
+          "title": "Series A Startups 2026: 11130+ Funded List",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Series A directory, off-topic and aggregator"
+        },
+        {
+          "url": "https://aifundingtracker.com/fintech-startups-funding-stats/",
+          "title": "Fintech Startups: $28.6B H1 Funding and 7 Recent Rounds",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Aggregator/tracker, not a specific company funding announcement"
+        }
+      ]
+    },
+    {
+      "query_id": "5e7305732d24",
+      "text": "fintech nonprofit awarded grant United States",
+      "lane": "fintech",
+      "issued_at": "2026-12-15T00:03:41.816794+00:00",
+      "results": [
+        {
+          "url": "https://www.grants.gov/search-results-detail/314329",
+          "title": "View Grant Opportunity",
+          "rank": 1,
+          "pursued": true
+        },
+        {
+          "url": "https://www.grantwatch.com/",
+          "title": "GrantWatch: Grants for Nonprofits, Small Businesses & Individuals",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator, not a specific award"
+        },
+        {
+          "url": "https://about.bankofamerica.com/en/making-an-impact/grant-funding-for-nonprofits-sponsorship-programs",
+          "title": "Nonprofit Grant Funding & Sponsorships",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "General grant program page, not specific to fintech nonprofit award"
+        },
+        {
+          "url": "https://www.usbank.com/about-us-bank/community/community-possible-grant-program.html",
+          "title": "Community Possible grant program",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "General bank grant program, not specific to fintech"
+        },
+        {
+          "url": "https://www.sba.gov/loans/additional-funding-opportunities/grants/",
+          "title": "Grants for small businesses - Small Business Administration",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "SBA general grants for small businesses, not fintech nonprofit specific"
+        },
+        {
+          "url": "https://doublethedonation.com/companies-that-give-grants-to-nonprofits/",
+          "title": "Companies That Give Grants to Nonprofits: 30 Top Funders",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "List of funders, not an award announcement"
+        },
+        {
+          "url": "https://www.instrumentl.com/browse-grants/technology-grants",
+          "title": "77+ Active Technology Grants in The U.S.",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory of technology grants, not a specific fintech nonprofit award"
+        },
+        {
+          "url": "https://shoppeblack.us/black-owned-fintech-firm-2billion-covid-grants/",
+          "title": "Black Owned FinTech Firm To Disburse $2 Billion in COVID Relief ...",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "About a fintech firm disbursing grants, not a nonprofit receiving one"
+        },
+        {
+          "url": "https://grantorb.com/grants/",
+          "title": "Open Grants for Nonprofits \u2014 507 Verified Opportunities",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory of open grants, not a specific award"
+        },
+        {
+          "url": "https://fintechbreakthrough.com/",
+          "title": "FinTech Breakthrough Awards",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Awards program, not grants"
+        }
+      ]
+    },
+    {
+      "query_id": "8ebf27697500",
+      "text": "ai-saas startup raises Series A funding United States",
+      "lane": "ai-saas",
+      "issued_at": "2026-12-15T00:03:56.012261+00:00",
+      "results": [
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20A",
+          "title": "Top Series A Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of Series A startups, not a specific company or credible funding announcement."
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a",
+          "title": "264+ Series A Startups Recently Funded (2026)",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Aggregator list of funded startups, not a specific ai-saas Series A announcement."
+        },
+        {
+          "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-space-defense-blue-origin-amca/",
+          "title": "The Week's 10 Biggest Funding Rounds: AI, Space And Defense ...",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "General weekly funding roundup, not specifically an ai-saas Series A in the US."
+        },
+        {
+          "url": "https://www.rocketsdr.ai/funded-startups/saas",
+          "title": "Recently Funded SaaS Startups: 496 (Dec 2026)",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of funded SaaS startups, not a specific company announcement."
+        },
+        {
+          "url": "https://projectstartups.com/pages/saas/",
+          "title": "SaaS Recently Funded Startups",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of recently funded SaaS startups."
+        },
+        {
+          "url": "https://growthlist.co/list-of-funded-saas-startups/",
+          "title": "SaaS Startups 2026: 14140+ VC-Funded Companies",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Aggregator list of VC-funded SaaS companies, not a specific ai-saas Series A."
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=j-ASrjzXcAQ",
+          "title": "The New Way AI Startups Are Raising Millions in 2026",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Video content about fundraising trends, not a specific company funding announcement."
+        },
+        {
+          "url": "https://raising.fi/news?sector=saas-startups",
+          "title": "SaaS startup funding news",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Aggregator/news feed, non-US domain and not a specific ai-saas Series A announcement."
+        },
+        {
+          "url": "https://justraisedfunding.com/blog/top-funded-startups-in-united-states",
+          "title": "US Startups That Raised Funding in 2026, City by City",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Blog/directory listing US startups, not a specific ai-saas Series A funding announcement."
+        }
+      ]
+    },
+    {
+      "query_id": "6e912f07bbcd",
+      "text": "ai-saas startup raises Series B funding United States",
+      "lane": "ai-saas",
+      "issued_at": "2026-12-15T00:04:01.804913+00:00",
+      "results": [
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20B",
+          "title": "Top Series B Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of Series B startups"
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-b",
+          "title": "188+ Series B Startups Recently Funded (2026)",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Directory of funded startups"
+        },
+        {
+          "url": "https://hub.causo.ai/guides/b2b-saas-funding-this-quarter",
+          "title": "B2B SaaS Funding This Quarter: 2026 Benchmarks and Deal Data",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Guide/benchmark article, not a specific funding announcement"
+        },
+        {
+          "url": "https://seedtable.com/best-software-as-a-service-saas-startups-in-united-states",
+          "title": "Best Software As A Service SaaS Startups in United States",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Directory of SaaS startups"
+        },
+        {
+          "url": "https://www.saasrise.com/blog/the-2026-saas-funding-guide",
+          "title": "The 2026 SaaS Funding Guide",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Blog guide, not a specific funding announcement"
+        },
+        {
+          "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-energy-biotech-joulent/",
+          "title": "The Week's 10 Biggest Funding Rounds: AI, Energy And Biotech ...",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Roundup of multiple funding rounds, not specific to one AI SaaS startup"
+        },
+        {
+          "url": "https://growthlist.co/list-of-funded-saas-startups/",
+          "title": "SaaS Startups 2026: 14140+ VC-Funded Companies",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory of VC-funded SaaS startups"
+        },
+        {
+          "url": "https://projectstartups.com/pages/saas-series-b/",
+          "title": "SaaS Series B Recently Funded Startups",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Directory of Series B SaaS startups"
+        },
+        {
+          "url": "https://www.facebook.com/wbjournal/posts/the-latest-round-of-funding-was-part-of-a-larger-series-b-round-where-the-compan/1449066477226794/",
+          "title": "The latest round of funding was part of a larger Series B ...",
+          "rank": 9,
+          "pursued": true,
+          "fetch_skipped": "robots"
+        },
+        {
+          "url": "https://factory.com/news/series-b",
+          "title": "Factory Raises $50M Series B",
+          "rank": 10,
+          "pursued": true
+        }
+      ]
+    },
+    {
+      "query_id": "bf5282d3e648",
+      "text": "ai-saas company Series C or Series D funding round United States",
+      "lane": "ai-saas",
+      "issued_at": "2026-12-15T00:04:25.570658+00:00",
+      "results": [
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20C",
+          "title": "Top Series C Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of startups"
+        },
+        {
+          "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-space-defense-blue-origin-amca/",
+          "title": "The Week's 10 Biggest Funding Rounds: AI, Space And Defense ...",
+          "rank": 2,
+          "pursued": true
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-c",
+          "title": "74+ Series C Startups Recently Funded (2026)",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory/list of funded startups"
+        },
+        {
+          "url": "https://www.vcbacked.co/series-c-startups",
+          "title": "1427+ Series C Companies (2026) \u2014 69 Funded in the Last 90 Days",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of companies"
+        },
+        {
+          "url": "https://www.rocketsdr.ai/funded-startups/series-c-plus",
+          "title": "Series C+ Startups (Dec 2026): 213 Recently Funded",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of funded startups"
+        },
+        {
+          "url": "https://aifunding.me/learn/what-is-series-c-funding",
+          "title": "What Is Series C Funding?",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Informational article, not a specific company funding announcement"
+        },
+        {
+          "url": "https://projectstartups.com/pages/series-c/",
+          "title": "Series C Recently Funded Startups",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Directory of funded startups"
+        },
+        {
+          "url": "https://www.crv.com/content/ai-startup-funding",
+          "title": "AI Startup Funding: What Investors Look for in 2026",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "General advisory post, not a specific company funding round"
+        },
+        {
+          "url": "https://www.facebook.com/PitchBookData/posts/nearly-two-thirds-of-all-ai-venture-dollars-are-flowing-into-a-small-handful-of-/1360000862965849/",
+          "title": "AI Venture Capital Concentration: 10 Companies Drive 10% of ...",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Social media post, not a direct funding announcement"
+        }
+      ]
+    },
+    {
+      "query_id": "a4aa301c372b",
+      "text": "ai-saas nonprofit awarded grant United States",
+      "lane": "ai-saas",
+      "issued_at": "2026-12-15T00:05:08.282426+00:00",
+      "results": [
+        {
+          "url": "https://utah.grantwatch.com/grant/234746/grants-to-usa-canada-and-international-nonprofits-for-ai-based-solutions.html",
+          "title": "Grants to USA, Canada, and International Nonprofits for AI- ...",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://openai.com/index/people-first-ai-fund-grantees/",
+          "title": "Announcing the initial People-First AI Fund grantees",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://gcgh.grandchallenges.org/artificial-intelligence-ai-accelerate-charitable-giving-frequently-asked-questions-faqs",
+          "title": "AI to Accelerate Charitable Giving - FAQs",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://grantedai.com/",
+          "title": "Granted AI \u2014 Search and Apply for Every Grant in Existence",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://seedfund.nsf.gov/topics/artificial-intelligence/",
+          "title": "Artificial Intelligence Grant \u2013 Apply Today",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://www.f5.com/company/global-good",
+          "title": "Code Empowers Global Good",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://aws.amazon.com/government-education/nonprofits/aws-imagine-grant-program/",
+          "title": "Accelerate Your Nonprofit's Mission with AWS Imagine Grant",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://momentivesoftware.com/blog/ai-grants-for-nonprofits/",
+          "title": "AI Grants for Nonprofits: Tools to Win More Funding",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://creditforstartups.com/resources/startup-grants-for-nonprofits",
+          "title": "8 Top Startup Grants for Nonprofits in 2026",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://www.mcgovern.org/grants/",
+          "title": "Our Grants - The Patrick J. McGovern Foundation",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        }
+      ]
+    },
+    {
+      "query_id": "6c1063d1f99c",
+      "text": "vertical-saas startup raises Series A funding United States",
+      "lane": "vertical-saas",
+      "issued_at": "2026-12-15T00:11:31.817519+00:00",
+      "results": [
+        {
+          "url": "https://seedtable.com/best-vertical-saas-startups",
+          "title": "Best Vertical SaaS Startups (2026)",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory of startups, not a Series A funding announcement"
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a-saas",
+          "title": "48+ Series A SaaS Startups Funded (2026)",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Aggregator list of funded startups, not a specific company announcement"
+        },
+        {
+          "url": "https://tracxn.com/d/explore/vertical-saas-startups-in-united-states/__9QMawnF1_DCEsEt-Ffr56It7kNfSa-pGL3Tzv_-uXtg",
+          "title": "List of 50.8k Vertical SaaS Startups in United States & Market Trends (Nov 2026)",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of startups, not a funding announcement"
+        },
+        {
+          "url": "https://www.getquantumgrowth.com/top-us-vertical-saas-vcs-in-2026",
+          "title": "Top US Vertical SaaS VCs in 2026",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "List of VCs, not a startup raising Series A"
+        },
+        {
+          "url": "https://medium.com/point-nine-news/the-state-of-vertical-saas-in-europe-21900b8aefc5",
+          "title": "The State of Vertical SaaS in Europe | by Alexandre Dewez | Point Nine Land",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "About European vertical SaaS, off-topic for US funding"
+        },
+        {
+          "url": "https://www.openvc.app/investor-lists/saas-investors",
+          "title": "List of SaaS Investors & VC Firms for Startups (2026)",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Investor list, not a funding announcement"
+        },
+        {
+          "url": "https://a16z.com/vertical-saas-now-with-ai-inside/",
+          "title": "Vertical SaaS: Now with AI Inside",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Thought-leadership article, not a specific Series A raise"
+        },
+        {
+          "url": "https://insights.euclid.vc/p/the-vertical-report-2026-full-version",
+          "title": "The Vertical Report 2026 - The Verticalist",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Industry report, not a funding announcement"
+        },
+        {
+          "url": "https://dealroom.co/lists/saas-startups-united-states/",
+          "title": "Top SaaS startups in the United States, ranked by funding",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory ranked by funding, not a specific Series A announcement"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=IC4MOvYZasU",
+          "title": "How to build a $1M+ vertical SaaS business (step-by-step guide)",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "How-to guide, not a funding announcement"
+        }
+      ]
+    },
+    {
+      "query_id": "9942f89f53de",
+      "text": "vertical-saas startup raises Series B funding United States",
+      "lane": "vertical-saas",
+      "issued_at": "2026-12-15T00:11:36.313025+00:00",
+      "results": [
+        {
+          "url": "https://seedtable.com/best-vertical-saas-startups",
+          "title": "Best Vertical SaaS Startups (2026)",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/list of startups, not a specific Series B funding announcement."
+        },
+        {
+          "url": "https://www.getquantumgrowth.com/top-us-vertical-saas-vcs-in-2026",
+          "title": "Top US Vertical SaaS VCs in 2026",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "List of VC firms, not a startup funding raise."
+        },
+        {
+          "url": "https://tracxn.com/d/sectors/vertical-saas/__lBgpM-wMjFEil4mU-rLN7aipI6z-10MznvPZNS2l9UI",
+          "title": "Vertical SaaS - 2026 Market & Investments Trends",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Market trends/aggregator page, not a specific funding announcement."
+        },
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20B",
+          "title": "Top Series B Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Aggregator of Series B startups, not a specific vertical SaaS raise."
+        },
+        {
+          "url": "https://link.springer.com/chapter/10.1007/978-3-032-12968-0_84",
+          "title": "Funding Trajectories in SaaS Start-Ups: A Cross-Vertical Sectoral ...",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Academic research chapter, not a funding announcement."
+        },
+        {
+          "url": "https://dealroom.co/deep-dives/saas",
+          "title": "Enterprise Software & SaaS",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Market data/deep dive, not a specific company funding raise."
+        },
+        {
+          "url": "https://growthlist.co/list-of-funded-saas-startups/",
+          "title": "SaaS Startups 2026: 14140+ VC-Funded Companies",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory of funded SaaS companies, not a specific Series B announcement."
+        },
+        {
+          "url": "https://hub.causo.ai/guides/b2b-saas-funding-this-quarter",
+          "title": "B2B SaaS Funding This Quarter: 2026 Benchmarks and Deal Data",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Guide/benchmark data, not a specific funding announcement."
+        },
+        {
+          "url": "https://www.openvc.app/investor-lists/vertical-saas-investors",
+          "title": "Top Vertical SaaS Investors & VC Firms for Startups in 2026",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Investor list, not a startup funding raise."
+        }
+      ]
+    },
+    {
+      "query_id": "18d83af961da",
+      "text": "vertical-saas company Series C or Series D funding round United States",
+      "lane": "vertical-saas",
+      "issued_at": "2026-12-15T00:11:39.507550+00:00",
+      "results": [
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20C",
+          "title": "Top Series C Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of Series C startups, not a specific funding announcement"
+        },
+        {
+          "url": "https://www.getquantumgrowth.com/top-us-vertical-saas-vcs-in-2026",
+          "title": "Top US Vertical SaaS VCs in 2026",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "List of VCs, not a funding round announcement"
+        },
+        {
+          "url": "https://tracxn.com/d/explore/vertical-saas-startups-in-los-angeles-united-states/__tVyAGFrshb28VqifinZuZRHMYs8rTXSVaaG4DB5wCuQ",
+          "title": "About Vertical SaaS sector in Los Angeles, United States",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Database/aggregator page, not a specific company funding round"
+        },
+        {
+          "url": "https://insights.euclid.vc/p/the-vertical-report-2026-full-version",
+          "title": "The Vertical Report 2026 - The Verticalist - Euclid Ventures",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Industry report, not a funding round announcement"
+        },
+        {
+          "url": "https://www.ellty.com/blog/saas-investors",
+          "title": "26 Active SaaS Investors Funding Software Startups 2026",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "List of investors, not a funding round announcement"
+        },
+        {
+          "url": "https://seedtable.com/best-vertical-saas-startups",
+          "title": "Best Vertical SaaS Startups (2026)",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator of startups, not a specific funding round"
+        },
+        {
+          "url": "https://www.saastr.com/two-of-the-three-last-saas-ipos-barely-raised-any-vc-capital-at-all/",
+          "title": "Two of the Last Three SaaS IPOs Barely Raised Any VC Capital At All",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Article about SaaS IPOs, off-topic for Series C/D funding"
+        },
+        {
+          "url": "https://www.openvc.app/investor-lists/vertical-saas-investors",
+          "title": "Top Vertical SaaS Investors & VC Firms for Startups in 2026",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "List of investors, not a funding round announcement"
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-c",
+          "title": "74+ Series C Startups Recently Funded (2026)",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Aggregator list of Series C startups, not a specific company announcement"
+        }
+      ]
+    },
+    {
+      "query_id": "4520c91566fe",
+      "text": "vertical-saas nonprofit awarded grant United States",
+      "lane": "vertical-saas",
+      "issued_at": "2026-12-15T00:11:43.851492+00:00",
+      "results": [
+        {
+          "url": "https://www.grantwatch.com/",
+          "title": "GrantWatch: Grants for Nonprofits, Small Businesses & Individuals",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Grant directory/aggregator, not a specific grant or award"
+        },
+        {
+          "url": "https://aws.amazon.com/government-education/nonprofits/aws-imagine-grant-program/",
+          "title": "Accelerate Your Nonprofit's Mission with AWS Imagine Grant",
+          "rank": 2,
+          "pursued": true
+        },
+        {
+          "url": "https://creditforstartups.com/resources/startup-grants-for-nonprofits",
+          "title": "8 Top Startup Grants for Nonprofits in 2026",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "List article of grants, not a specific grant announcement"
+        },
+        {
+          "url": "https://grantedai.com/",
+          "title": "Granted AI \u2014 Search and Apply for Every Grant in Existence",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Grant search tool, not a specific grant or award"
+        },
+        {
+          "url": "https://www.sbir.gov/",
+          "title": "| SBIR",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "SBIR is for small businesses, not nonprofits"
+        },
+        {
+          "url": "https://www.twilio.org/en-us/support-and-resources/impact-fund",
+          "title": "Impact Fund",
+          "rank": 6,
+          "pursued": true
+        },
+        {
+          "url": "https://www.arts.gov/grants",
+          "title": "Grants | National Endowment for the Arts",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Arts-specific grants, off-topic for vertical SaaS"
+        },
+        {
+          "url": "https://digitalready.verizonwireless.com/funding",
+          "title": "Grants & Funding",
+          "rank": 8,
+          "pursued": true
+        },
+        {
+          "url": "https://www.instrumentl.com/",
+          "title": "Instrumentl - Your intelligent grant operating system",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Grant management platform, not a specific grant or award"
+        },
+        {
+          "url": "https://www.cloud-awards.com/software-as-a-service-awards/best-saas-product-for-nonprofits-or-education",
+          "title": "'Best SaaS Product for Nonprofits or Education' Award",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Award for SaaS product, not a grant"
+        }
+      ]
+    },
+    {
+      "query_id": "714a8d48cabb",
+      "text": "climate-robotics-logistics startup raises Series A funding United States",
+      "lane": "climate-robotics-logistics",
+      "issued_at": "2026-12-15T00:14:11.205161+00:00",
+      "results": [
+        {
+          "url": "https://robotsandstartups.substack.com/p/robotics-funding-rounds-by-month-555",
+          "title": "\ud83e\uddbe Robotics Funding Rounds by Month - September 2026",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Aggregator of funding rounds, not specific to the query."
+        },
+        {
+          "url": "https://climaterobotics.network/",
+          "title": "Climate Robotics Network",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Network site, not a specific startup funding."
+        },
+        {
+          "url": "https://medium.com/@martabernardino1/why-climate-robotics-breaks-the-standard-startup-playbook-f8fa399ec3c6",
+          "title": "Why Climate Robotics Breaks the Standard Startup Playbook",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "not prioritized"
+        },
+        {
+          "url": "https://embodyvc.com/categories/climate-robotics/",
+          "title": "Climate Robotics Companies Directory | EmbodyVC",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Directory of companies, not specific funding."
+        },
+        {
+          "url": "https://energycapitalhtx.com/applied-carbon-series-a-climatetech-robotics",
+          "title": "Applied Carbon raises $21.5M series A to grow climatetech solution",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Funding announcement for Applied Carbon, but not logistics-specific."
+        },
+        {
+          "url": "https://www.roboticscenter.ai/robotics-market-united-states",
+          "title": "US Robotics Market 2026: Size, Growth, Key Players",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Market report, not a startup."
+        },
+        {
+          "url": "https://www.congruentvc.com/portfolio/Climate-Robotics",
+          "title": "Applied Carbon",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "VC portfolio page, not a funding announcement."
+        },
+        {
+          "url": "https://projectstartups.com/pages/logistics-united-states/page/2/",
+          "title": "Logistics & Supply Chain Startups in the United States",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "List of logistics startups, not specific funding."
+        },
+        {
+          "url": "https://www.automate.org/vision/industry-insights/robotics-raises-carbonsix-luxonis-macrodata-labs-queue-six-robotics",
+          "title": "Robotics raises: CarbonSix, Luxonis, Macrodata Labs, Queue, Six Robotics",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Roundup of robotics raises, not specifically climate logistics."
+        }
+      ]
+    },
+    {
+      "query_id": "9bc8a2c61962",
+      "text": "climate-robotics-logistics startup raises Series B funding United States",
+      "lane": "climate-robotics-logistics",
+      "issued_at": "2026-12-15T00:14:20.194373+00:00",
+      "results": [
+        {
+          "url": "https://www.finsmes.com/2019/09/built-robotics-raises-33m-in-series-b-funding.html",
+          "title": "Built Robotics Raises $33M in Series B Funding",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Autonomous construction, not climate or logistics"
+        },
+        {
+          "url": "https://finance.yahoo.com/news/unbox-robotics-secures-us-28-140000805.html",
+          "title": "Unbox Robotics Secures US$28 million in Series B Fundraise Led by ICICI Venture",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Indian company, not US, no climate focus"
+        },
+        {
+          "url": "https://www.finsmes.com/2021/09/carbon-robotics-raises-27m-in-series-b-financing.html",
+          "title": "Carbon Robotics Raises $27M In Series B Financing",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Agricultural robotics, not logistics, though climate-related"
+        },
+        {
+          "url": "https://startupmaphub.com/startups/logistics/united-states",
+          "title": "Logistics Startups in United States",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Directory/aggregator, not a specific startup"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=ew1rq_nYIcM",
+          "title": "5. Climate Robotics and Pathways to Commercialization | Climate Robotics Summit 2024",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Conference video, not a funding announcement"
+        },
+        {
+          "url": "https://www.lightreading.com/iot/roambee-raises-15-2m-in-series-b-funding",
+          "title": "Roambee Raises $15.2M in Series B Funding",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Supply chain tracking, not robotics or climate"
+        },
+        {
+          "url": "https://seedtable.com/companies/charge-robotics/funding-rounds/series-b-2025-03",
+          "title": "Charge Robotics Raises 22.0M USD in Series B Funding",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Solar installation robotics, not logistics"
+        },
+        {
+          "url": "https://roboticsbusinessnews.com/news/54/2325/unbox-robotics-raises-28m-series-b-to-scale-ai-driven-warehouse-automation.html",
+          "title": "Unbox Robotics Raises $28M Series B to Scale AI-Driven Warehouse Automation",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Indian company, not US, no climate focus"
+        },
+        {
+          "url": "https://www.congruentvc.com/portfolio/Climate-Robotics",
+          "title": "Applied Carbon",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Portfolio page, not a Series B announcement, not logistics"
+        },
+        {
+          "url": "https://www.usda.gov/partnerships-climate-smart-commodities-project-summaries",
+          "title": "Partnerships for Climate-Smart Commodities Project Summaries",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Government program, not a startup"
+        }
+      ]
+    },
+    {
+      "query_id": "923334cec79f",
+      "text": "climate-robotics-logistics company Series C or Series D funding round United States",
+      "lane": "climate-robotics-logistics",
+      "issued_at": "2026-12-15T00:14:36.639380+00:00",
+      "results": [
+        {
+          "url": "https://robotsandstartups.substack.com/p/robotics-funding-rounds-by-month-555",
+          "title": "Robotics Funding Rounds by Month - September 2026 - Robots & Startups",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Monthly funding round aggregator, not a specific company announcement"
+        },
+        {
+          "url": "https://www.institutionalinvestor.com/article/hedge-funds-embrace-robotics",
+          "title": "Hedge Funds Embrace Robotics",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Article about hedge funds, not a company funding round"
+        },
+        {
+          "url": "https://autonews.gasgoo.com/articles/news/d-robotics-closes-400-million-series-c-funding-round-2100850533836685313",
+          "title": "D-Robotics Closes $400 Million Series C Funding Round - Gasgoo",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "D-Robotics is a Chinese company, not US; not climate/logistics"
+        },
+        {
+          "url": "https://newmarketpitch.com/blogs/news/robotics-list-deals",
+          "title": "Robotics Funding Tracker (600+ deals)",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Funding tracker/directory, not a specific announcement"
+        },
+        {
+          "url": "https://www.climateinvestment.com/news/energy-robotics-secures-13-5-million-series-a-to-scale-critical-infrastructure-inspections-with-ai-robotics",
+          "title": "Energy Robotics Secures $13.5 Million Series A to Scale Critical ...",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Series A, not C/D; likely non-US; not logistics"
+        },
+        {
+          "url": "https://www.precisionfarmingdealer.com/articles/6180-carbon-robotics-raises-70-million-series-d-investment-round",
+          "title": "Carbon Robotics Raises $70 Million Series D Investment Round",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "US robotics Series D but not climate/logistics; doesn't fit query"
+        },
+        {
+          "url": "https://netzeroinsights.com/resources/the-latest-climate-tech-deals-and-funds-41/",
+          "title": "The Latest Climate Tech Deals and Funds #41",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Aggregator of climate tech deals, not a specific company"
+        },
+        {
+          "url": "https://houston.innovationmap.com/applied-carbon-series-a-climate-robotics-2668897112.html",
+          "title": "Applied Carbon raises $21.5M series A to grow climatetech solution",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Series A, not C/D; Applied Carbon is climate robotics but wrong round"
+        },
+        {
+          "url": "https://en.d-robotics.cc/blog/d-robotics-completes-400-million-in-series-c-funding-driving-the-robotics-industry-into-a-boom-in-product-categories",
+          "title": "D-Robotics Completes $400 Million in Series C Funding, Driving ...",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Chinese company, not US; not climate/logistics"
+        },
+        {
+          "url": "https://multiples.vc/private-comps/carbon-robotics",
+          "title": "Carbon Robotics Valuation, Funding & Investors",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Aggregator/private comps page, not a funding announcement"
+        }
+      ]
+    },
+    {
+      "query_id": "110d367d9a28",
+      "text": "climate-robotics-logistics nonprofit awarded grant United States",
+      "lane": "climate-robotics-logistics",
+      "issued_at": "2026-12-15T00:15:15.113162+00:00",
+      "results": [
+        {
+          "url": "https://climatesmartcommunity.org/funding/",
+          "title": "Funding Opportunities",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Funding opportunities page, not an award announcement"
+        },
+        {
+          "url": "https://aws.amazon.com/government-education/nonprofits/aws-imagine-grant-program/",
+          "title": "Accelerate Your Nonprofit's Mission with AWS Imagine Grant",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "General nonprofit grant program, not specific to climate-robotics-logistics"
+        },
+        {
+          "url": "https://grants.gov/search-results-detail/350611",
+          "title": "View Grant Opportunity",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Generic grant opportunity listing, no evidence of fit"
+        },
+        {
+          "url": "https://www.transportation.gov/grants/SMART",
+          "title": "SMART Grants Program | US Department of Transportation",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "USDOT program page, not a nonprofit award announcement"
+        },
+        {
+          "url": "https://www.instrumentl.com/browse-grants/grants-for-robotics",
+          "title": "40+ Active Grants for Robotics in The U.S.",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Grant directory/aggregator"
+        },
+        {
+          "url": "https://governor.maryland.gov/news/press-releases/governor-moore-announces-nearly-7-million-build-our-future-grant-awards-support-innovation",
+          "title": "Governor Moore Announces Nearly $7 Million in 'Build Our Future' Grant ...",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "State press release, no clear link to climate-robotics-logistics"
+        },
+        {
+          "url": "https://www.cdfa.ca.gov/grants/",
+          "title": "Grant Programs - CDFA",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "California agriculture grants, off-topic"
+        },
+        {
+          "url": "https://www.nsf.gov/funding/opportunities/frr-foundational-research-robotics",
+          "title": "Foundational Research in Robotics (FRR)",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "NSF robotics research program, not climate/logistics or nonprofit award"
+        },
+        {
+          "url": "https://www.mcgovern.org/grants/",
+          "title": "Our Grants - The Patrick J. McGovern Foundation",
+          "rank": 9,
+          "pursued": true
+        },
+        {
+          "url": "https://www.grantwatch.com/",
+          "title": "GrantWatch: Grants for Nonprofits, Small Businesses & Individuals",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Grant directory/aggregator"
+        }
+      ]
+    },
+    {
+      "query_id": "12f4c0332ea6",
+      "text": "edtech-media startup raises Series A funding United States",
+      "lane": "edtech-media",
+      "issued_at": "2026-12-15T00:16:13.031330+00:00",
+      "results": [
+        {
+          "url": "https://www.holoniq.com/notes/107-edtech-mega-100m-vc-rounds",
+          "title": "107 EdTech $100m+ Mega Funding Rounds",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Aggregator list of mega rounds, not specific Series A media startup"
+        },
+        {
+          "url": "https://news.crunchbase.com/startups/back-to-school-edtech-vc-funding-reaches-4-1b-so-far-this-year/",
+          "title": "Back To School: Edtech VC Funding Reaches $4.1B So Far This Year",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "General funding overview, not a specific startup announcement"
+        },
+        {
+          "url": "https://topstartups.io/?industries=EdTech",
+          "title": "Top 35 EdTech Startups 2026 | Funded by Sequoia, YC, A16Z",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory of startups, not a specific announcement"
+        },
+        {
+          "url": "https://www.failory.com/startups/edtech",
+          "title": "Top 100 EdTech Startups to Watch in 2026",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "List of startups, not a specific Series A media company"
+        },
+        {
+          "url": "https://newmarketpitch.com/blogs/news/ai-education-list-deals",
+          "title": "AI in Education Funding Tracker (100+ deals)",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Funding tracker/list, not a specific announcement"
+        },
+        {
+          "url": "https://www.vcbacked.co/directory/funding/series-a/industry/edtech",
+          "title": "92 EdTech Series A Startups (December 2026)",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Directory of Series A startups, not a specific announcement"
+        },
+        {
+          "url": "https://www.newschools.org/blog/edsurge-nabs-400k/",
+          "title": "EdSurge Nabs $400K From Washington Post, ...",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Investment is $400K, not Series A, and not a typical Series A round"
+        },
+        {
+          "url": "https://seedtable.com/best-edtech-startups-in-north-america",
+          "title": "Best EdTech Startups in North America (2026)",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Directory/list, not a specific funding announcement"
+        },
+        {
+          "url": "https://wefunder.com/verticals/edtech",
+          "title": "Edtech \u2014 Raise Capital on Wefunder",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Crowdfunding platform page, not a specific startup"
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/edtech",
+          "title": "31+ Funded EdTech Startups (2026)",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "List of funded startups, not a specific Series A media company"
+        }
+      ]
+    },
+    {
+      "query_id": "8faf84a7fbe7",
+      "text": "edtech-media startup raises Series B funding United States",
+      "lane": "edtech-media",
+      "issued_at": "2026-12-15T00:16:22.771140+00:00",
+      "results": [
+        {
+          "url": "https://newmarketpitch.com/blogs/news/edtech-top-startups-fundraising",
+          "title": "What are the top EdTech startups by total funding raised?",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "aggregator/directory, not a specific Series B raise"
+        },
+        {
+          "url": "https://topstartups.io/?industries=EdTech",
+          "title": "Top 35 EdTech Startups 2026 | Funded by Sequoia, YC, A16Z",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "directory/aggregator, not a specific funding announcement"
+        },
+        {
+          "url": "https://news.crunchbase.com/venture/edtech-funding-stays-low/",
+          "title": "Edtech-Specific Startup Funding Stays Low",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "general funding trend article, not a specific startup Series B raise"
+        },
+        {
+          "url": "https://www.vcbacked.co/directory/funding/series-a/industry/edtech",
+          "title": "92 EdTech Series A Startups (December 2026)",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "directory focused on Series A, not Series B"
+        },
+        {
+          "url": "https://www.edtechreview.in/news/spanish-edtech-genially-raises-20m-in-series-b-funding-interactive-content/",
+          "title": "Spanish EdTech Genially Raises $20M In Series B To Make Interactive ...",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "non-US (Spanish) company"
+        },
+        {
+          "url": "https://angelinvestorsnetwork.com/startups/series-a-ai-native-ed-tech-startup-funding-2026",
+          "title": "Series A AI-Native Ed-Tech Startup Funding 2026: $22M | AIN",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Series A, not Series B, and likely aggregator"
+        },
+        {
+          "url": "https://wefunder.com/verticals/edtech",
+          "title": "Edtech \u2014 Raise Capital on Wefunder",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "crowdfunding platform page, not a specific raise"
+        },
+        {
+          "url": "https://projectstartups.com/pages/edtech-united-states/",
+          "title": "EdTech Startups in the United States",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "directory of startups, not a funding announcement"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=6O34CKmq1Bo",
+          "title": "Edtech Startup Uolo Bags $7M to Expand School Partnerships",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Uolo is non-US (India) and not clearly Series B"
+        },
+        {
+          "url": "https://www.foundra.ai/funding/edtech-startup",
+          "title": "How to Get Funding for an EdTech Startup: Complete Guide (2026)",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "general funding guide, not a specific raise"
+        }
+      ]
+    },
+    {
+      "query_id": "812a0817d065",
+      "text": "edtech-media company Series C or Series D funding round United States",
+      "lane": "edtech-media",
+      "issued_at": "2026-12-15T00:16:27.503764+00:00",
+      "results": [
+        {
+          "url": "https://www.holoniq.com/notes/107-edtech-mega-100m-vc-rounds",
+          "title": "107 EdTech $100m+ Mega Funding Rounds",
+          "rank": 1,
+          "pursued": true
+        },
+        {
+          "url": "https://www.startups.com/articles/series-funding-a-b-c-d-e",
+          "title": "Series A, B, C, D, and E Funding: How It Works",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "General series funding guide, not edtech-specific"
+        },
+        {
+          "url": "https://topstartups.io/?funding_round=Series%20C",
+          "title": "Top Series C Startups 2026 \u2014 Sequoia, YC, A16Z, Benchmark",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Directory of startups, not a credible funding announcement"
+        },
+        {
+          "url": "https://carta.com/learn/startups/fundraising/series-a/",
+          "title": "Series A Funding: How to Raise Your First Priced Round",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Focuses on Series A, not C/D"
+        },
+        {
+          "url": "https://www.failory.com/startups/edtech",
+          "title": "Top 100 EdTech Startups to Watch in 2026",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Directory of edtech startups, not funding rounds"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/List_of_unicorn_startup_companies",
+          "title": "List of unicorn startup companies",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "General list of unicorns, not specific to edtech funding rounds"
+        },
+        {
+          "url": "https://newmarketpitch.com/blogs/news/ai-education-list-deals",
+          "title": "AI in Education Funding Tracker (100+ deals)",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Tracker/directory, focuses on AI education not specifically edtech-media"
+        },
+        {
+          "url": "https://medium.com/@AddyBizwise/series-a-b-c-d-and-e-funding-how-it-works-19971a376f35",
+          "title": "Series A, B, C, D, and E Funding: How It Works | by Aditya Lanjewar",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "not prioritized"
+        },
+        {
+          "url": "https://seedtable.com/companies/newsela",
+          "title": "Newsela \u2014 Funding, Investors & Team",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Third-party database entry, not an official funding announcement"
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/edtech",
+          "title": "31+ Funded EdTech Startups (2026)",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Directory of funded edtech startups"
+        }
+      ]
+    },
+    {
+      "query_id": "abf8367f0ae6",
+      "text": "edtech-media nonprofit awarded grant United States",
+      "lane": "edtech-media",
+      "issued_at": "2026-12-15T00:16:49.574298+00:00",
+      "results": [
+        {
+          "url": "https://www.grants.gov/search-results-detail/306744",
+          "title": "View Grant Opportunity",
+          "rank": 1,
+          "pursued": true
+        },
+        {
+          "url": "https://www.ed.gov/grants-and-programs/grants-special-populations/grants-special-education-and-individuals-disabilities/ed-tech-media-and-materials-individuals-disabilities",
+          "title": "Ed Tech, Media, and Materials for Individuals with Disabilities",
+          "rank": 2,
+          "pursued": true
+        },
+        {
+          "url": "https://www.macfound.org/programs/pastwork/learning/",
+          "title": "Digital Media & Learning",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Archived past program, not a current grant or award announcement"
+        },
+        {
+          "url": "https://apts.org/news/press-releases/st-louis-regional-public-media-inc-awarded-ready-learn-grant-the-us-department-of-education",
+          "title": "St. Louis Regional Public Media, Inc. Awarded Ready To Learn Grant from ...",
+          "rank": 4,
+          "pursued": true
+        },
+        {
+          "url": "https://grantedai.com/grants/ed-tech-media-and-materials-for-individuals-with-disabilities-aln-84-327-u-s-department-of-education-office-of-sp-e6781a96",
+          "title": "Ed Tech, Media, and Materials for Individuals with Disabilities (ALN ...",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Third-party grant aggregator, not a primary source"
+        },
+        {
+          "url": "https://corporate.charter.com/digital-education/grants",
+          "title": "Spectrum Digital Education Grants | Charter Communications",
+          "rank": 6,
+          "pursued": true
+        },
+        {
+          "url": "https://rainwatercharitablefoundation.org/family-economic-security/early-childhood-and-family-support/ed-tech-rfa/",
+          "title": "Request for Applications: Emerging EdTech Solutions",
+          "rank": 7,
+          "pursued": true
+        },
+        {
+          "url": "https://www.ascd.org/blogs/need-an-edtech-grant-then-get-writing",
+          "title": "Need an Edtech Grant? Then Get Writing!",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Blog post with grant-writing advice, not a grant or award announcement"
+        },
+        {
+          "url": "https://www.ascendiumphilanthropy.org/our-focus/media-partnerships",
+          "title": "Media Partnerships",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Foundation focus area, not clearly edtech or a grant award"
+        },
+        {
+          "url": "https://stemgrants.com/stem-grants-for-k-12-nonprofits/",
+          "title": "STEM Grants for K-12 & Nonprofits \u2013 STEMgrants.com",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Grant directory/aggregator"
+        }
+      ]
+    },
+    {
+      "query_id": "c535dcf63a98",
+      "text": "nonprofit-cybersecurity startup raises Series A funding United States",
+      "lane": "nonprofit-cybersecurity",
+      "issued_at": "2026-12-15T00:19:38.591242+00:00",
+      "results": [
+        {
+          "url": "https://www.wsj.com/cio-journal/cyber-startup-method-raises-140-million-to-secure-critical-services-3cdc71ed",
+          "title": "Cyber Startup Method Raises $140 Million to Secure Critical Services",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "Not nonprofit, likely for-profit startup; Series amount is large, not Series A."
+        },
+        {
+          "url": "https://www.facebook.com/ATXBizJournal/posts/a-local-cybersecurity-and-it-startup-just-announced-one-of-the-biggest-venture-c/826654199476561/",
+          "title": "A local cybersecurity and IT startup just announced one of the biggest ...",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Social media post, not credible source, unclear nonprofit status."
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a-cybersecurity",
+          "title": "19+ Series A Cybersecurity Startups Funded (2026)",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Aggregator/directory, no specific nonprofit cybersecurity startup."
+        },
+        {
+          "url": "https://www.fundedstartupsdaily.com/raises/cybersecurity/",
+          "title": "108 Cybersecurity Startups Funded in 2026 - Founders, Rounds, Contacts",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Aggregator/directory, no specific nonprofit focus."
+        },
+        {
+          "url": "https://www.cisa.gov/cybergrants/slcgp",
+          "title": "State and Local Cybersecurity Grant Program",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Government grant program for state/local governments, not a startup raising Series A."
+        },
+        {
+          "url": "https://projectstartups.com/pages/cybersecurity-series-a/",
+          "title": "Cybersecurity Series A Recently Funded Startups",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Directory of funded startups, not a specific nonprofit announcement."
+        },
+        {
+          "url": "https://www.cbinsights.com/research/cybersecurity-startup-financing/",
+          "title": "Cybersecurity Startups Raise $7.3 Billion Over 1028 Deals",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Aggregated funding data, not a specific nonprofit startup."
+        },
+        {
+          "url": "https://topstartups.io/?industries=Cybersecurity",
+          "title": "82 Cybersecurity Startups Funded by Sequoia, YC, A16Z (2026)",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "Directory, no nonprofit focus."
+        },
+        {
+          "url": "https://seedtable.com/best-nonprofit-organization-startups",
+          "title": "Best Nonprofit Organization Startups (2026)",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory of nonprofits, not specifically cybersecurity or Series A."
+        },
+        {
+          "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-cybersecurity-ai-health-island-cyera/",
+          "title": "The Week's 10 Biggest Funding Rounds: Cybersecurity, AI And ...",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "Aggregator of funding rounds, no nonprofit cybersecurity startup."
+        }
+      ]
+    },
+    {
+      "query_id": "73b42e72aba4",
+      "text": "nonprofit-cybersecurity startup raises Series B funding United States",
+      "lane": "nonprofit-cybersecurity",
+      "issued_at": "2026-12-15T00:19:44.371314+00:00",
+      "results": [
+        {
+          "url": "https://www.wsj.com/cio-journal/cyber-startup-method-raises-140-million-to-secure-critical-services-3cdc71ed",
+          "title": "Cyber Startup Method Raises $140 Million to Secure Critical Services",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "No mention of nonprofit or Series B; likely a general cybersecurity startup round."
+        },
+        {
+          "url": "https://cybersecurityventures.com/q2-2019-vc-report-cybersecurity-venture-capital-investments-in-the-latest-quarter/",
+          "title": "VC Report, Vol. 4, No. 1: Cybersecurity Venture Capital Investments In The ...",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "Industry report, not a specific startup funding announcement."
+        },
+        {
+          "url": "https://zeronetworks.com/blog/5x-revenue-growth-series-b-funding-round",
+          "title": "Zero Networks Achieves Five-Fold Revenue Growth, Completes Series ...",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "No mention of nonprofit; company blog for a for-profit cybersecurity startup."
+        },
+        {
+          "url": "https://leadmagic.io/funded-startups/series-a-cybersecurity",
+          "title": "19+ Series A Cybersecurity Startups Funded (2026)",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "Directory of Series A startups, not Series B and not nonprofit-specific."
+        },
+        {
+          "url": "https://dot.la/raises-santa-barbara-2657040856.html",
+          "title": "Santa Barbara Cybersecurity Startups Raise Millions",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "Roundup of multiple startups, not a single nonprofit-cybersecurity Series B."
+        },
+        {
+          "url": "https://www.fundedstartupsdaily.com/raises/cybersecurity/",
+          "title": "108 Cybersecurity Startups Funded in 2026 - Founders, Rounds, Contacts",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Aggregator/directory of funded cybersecurity startups."
+        },
+        {
+          "url": "https://www.facebook.com/Inc42/posts/cybersecurity-startup-cloudsek-has-raised-10-mn-in-its-extended-series-b-round-w/1446983143692470/",
+          "title": "Cybersecurity startup CloudSEK has raised $10 Mn in its extended Series ...",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "CloudSEK is not US-based; no nonprofit angle."
+        },
+        {
+          "url": "https://projectstartups.com/pages/cybersecurity-series-b/",
+          "title": "Cybersecurity Series B Recently Funded Startups",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "Directory of Series B cybersecurity startups, not nonprofit-specific."
+        },
+        {
+          "url": "https://grantsights.com/blog/grants-for-cybersecurity",
+          "title": "Cybersecurity Grants 2026: Who Pays to Protect Nonprofits",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "About grants for nonprofits, not a startup raising Series B."
+        }
+      ]
+    },
+    {
+      "query_id": "b52bc856d365",
+      "text": "nonprofit-cybersecurity company Series C or Series D funding round United States",
+      "lane": "nonprofit-cybersecurity",
+      "issued_at": "2026-12-15T00:19:56.280231+00:00",
+      "results": [
+        {
+          "url": "https://www.vcbacked.co/directory/funding/series-d/industry/cyber-security",
+          "title": "32 Cyber Security Series D Startups (October 2026)",
+          "rank": 1,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://topstartups.io/?industries=Cybersecurity",
+          "title": "82 Cybersecurity Startups Funded by Sequoia, YC, A16Z (2026)",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://projectstartups.com/pages/cybersecurity-united-states/",
+          "title": "Cybersecurity Startups in the United States",
+          "rank": 3,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://www.privateequityinternational.com/cybersecurity-firm-virsec-fetches-100m-series-c/",
+          "title": "Cybersecurity firm Virsec fetches $100m Series C",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://newmarketpitch.com/blogs/news/cybersecurity-list-deals",
+          "title": "Cybersecurity Funding Tracker (800+ deals)",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://cybersecurityventures.com/cybersecurity-venture-capital-vc-deals/",
+          "title": "VC REPORT: Cybersecurity Venture Capital Deal Flow",
+          "rank": 6,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-cybersecurity-ai-health-island-cyera/",
+          "title": "The Week's 10 Biggest Funding Rounds: Cybersecurity, AI And ...",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://dealroom.co/lists/cybersecurity-startups-united-states/",
+          "title": "Top cybersecurity startups in the United States, ranked by funding",
+          "rank": 8,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://www.fundedstartupsdaily.com/raises/cybersecurity/",
+          "title": "108 Cybersecurity Startups Funded in 2026 - Founders, Rounds, Contacts",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        },
+        {
+          "url": "https://startupsavant.com/startups-to-watch/cybersecurity",
+          "title": "16 Top Cybersecurity Startups 2026 | TRUiC",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "triage unavailable: model response was not valid JSON"
+        }
+      ]
+    },
+    {
+      "query_id": "15ee56ecab24",
+      "text": "nonprofit-cybersecurity nonprofit awarded grant United States",
+      "lane": "nonprofit-cybersecurity",
+      "issued_at": "2026-12-15T00:28:22.953208+00:00",
+      "results": [
+        {
+          "url": "https://www.isocfoundation.org/grant-programme/common-good-cyber-fund/",
+          "title": "Common Good Cyber Fund Grant Program",
+          "rank": 1,
+          "pursued": true
+        },
+        {
+          "url": "https://grantsights.com/blog/grants-for-cybersecurity",
+          "title": "Cybersecurity Grants 2026: Who Pays to Protect Nonprofits",
+          "rank": 2,
+          "pursued": false,
+          "skip_reason": "Blog aggregator listing grants, not a specific award"
+        },
+        {
+          "url": "https://www.grants.gov/search-results-detail/360157",
+          "title": "Non-Profit Security Grant Program",
+          "rank": 3,
+          "pursued": true
+        },
+        {
+          "url": "https://www.cisa.gov/cybergrants/slcgp",
+          "title": "State and Local Cybersecurity Grant Program",
+          "rank": 4,
+          "pursued": false,
+          "skip_reason": "Program for state/local governments, not nonprofits"
+        },
+        {
+          "url": "https://grantedai.com/grants/nonprofit-cybersecurity-portfolio-okta-for-good-7b6f83d1",
+          "title": "Nonprofit Cybersecurity Portfolio (2026)",
+          "rank": 5,
+          "pursued": false,
+          "skip_reason": "not prioritized"
+        },
+        {
+          "url": "https://commongoodcyber.org/news/common-good-cyber-fund-a-new-global-grant-program-supporting-cybersecurity-nonprofits/",
+          "title": "A New Global Grant Program Supporting Cybersecurity Nonprofits",
+          "rank": 6,
+          "pursued": true
+        },
+        {
+          "url": "https://riskaware.io/cybersecurity-grants-for-nonprofits/",
+          "title": "Top Cybersecurity Grants for Nonprofits in 2026 - RiskAware",
+          "rank": 7,
+          "pursued": false,
+          "skip_reason": "Blog aggregator listing grants, low signal"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Nonprofit_Security_Grant_Program",
+          "title": "Nonprofit Security Grant Program",
+          "rank": 8,
+          "pursued": true
+        },
+        {
+          "url": "https://www.nsf.gov/focus-areas/cybersecurity",
+          "title": "Cybersecurity | NSF - U.S. National Science Foundation",
+          "rank": 9,
+          "pursued": false,
+          "skip_reason": "NSF research funding, not specifically for nonprofit cybersecurity"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=wlei5G1e6Ak",
+          "title": "$1M Divided: Cybersecurity Nonprofits That Won Big",
+          "rank": 10,
+          "pursued": false,
+          "skip_reason": "YouTube video, low credibility and not a reliable source"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.fiercehealthcare.com/health-tech/fierce-healthcare-fundraising-tracker-26",
+      "fetched_at": "2026-12-15T00:01:44.107254+00:00",
+      "http_status": 403,
+      "content_hash": "9fea79acb501af6f155bbcbdf68d8793cf904139a6b297609bdece09d5308124",
+      "excerpt": ""
+    },
+    {
+      "url": "https://taggs.hhs.gov/",
+      "fetched_at": "2026-12-15T00:02:07.251403+00:00",
+      "http_status": 200,
+      "content_hash": "a9774c6e9c09cd8d7edee402f2177e420108327f03dace23529b44e292992c28",
+      "excerpt": "HHS awards grants to recipient classes such as private businesses, all levels of government, non-profits, and international entities."
+    },
+    {
+      "url": "https://data.hrsa.gov/topics/grants/grants-dashboard",
+      "fetched_at": "2026-12-15T00:02:30.769069+00:00",
+      "http_status": 200,
+      "content_hash": "7669c0ea0995aea986fca3191048ab7cd5b0912bdd6fb67ff8c2347bdc4d313f",
+      "excerpt": "HRSA awards grants to assure access to essential health care for underserved populations and eliminate health disparities."
+    },
+    {
+      "url": "https://www.fintechfutures.com/ai-in-fintech/new-york-based-fintech-avantos-raises-25m-series-a",
+      "fetched_at": "2026-12-15T00:02:57.619655+00:00",
+      "http_status": 403,
+      "content_hash": "9fea79acb501af6f155bbcbdf68d8793cf904139a6b297609bdece09d5308124",
+      "excerpt": ""
+    },
+    {
+      "url": "https://found.com/series-c",
+      "fetched_at": "2026-12-15T00:03:12.506939+00:00",
+      "http_status": 200,
+      "content_hash": "c056d9265d4e92cc6ef79281914a8e5a4c1c14a265eba0ae9aa69402926541d2",
+      "excerpt": "We are thrilled to announce that we have completed a $50 million Series C investment round."
+    },
+    {
+      "url": "https://www.grants.gov/search-results-detail/314329",
+      "fetched_at": "2026-12-15T00:03:51.512301+00:00",
+      "http_status": 200,
+      "content_hash": "5305640eebbfc30ed8ef6c128e7c1bfac16049ebd7bf85079cc9ed287ce82a85",
+      "excerpt": ""
+    },
+    {
+      "url": "https://factory.com/news/series-b",
+      "fetched_at": "2026-12-15T00:04:10.900354+00:00",
+      "http_status": 200,
+      "content_hash": "bd5d06653becf5265de580a1bfbf73fd6f6f95b8c70c7c18524a56fe94ed22d0",
+      "excerpt": "We have raised $50M for our Series B at a valuation of $300M."
+    },
+    {
+      "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-space-defense-blue-origin-amca/",
+      "fetched_at": "2026-12-15T00:04:33.924955+00:00",
+      "http_status": 200,
+      "content_hash": "5ce5e484a3b9f96bcb2493f3574128be0228fa5e308fee4d0cdc7b47c3a99bd3",
+      "excerpt": "Blue Origin, manufacturer and operator of rocket engines, reusable launch vehicles, lunar landers, and satellite systems, raised $10 billion in what it described as an oversubscribed Series A financing at a more than $140 billion valuation."
+    },
+    {
+      "url": "https://aws.amazon.com/government-education/nonprofits/aws-imagine-grant-program/",
+      "fetched_at": "2026-12-15T00:11:51.032909+00:00",
+      "http_status": 200,
+      "content_hash": "b04d4ae72d3084b5872253ce792e5b3baac9254e731bb61d5b4db04179545251",
+      "excerpt": "AWS Imagine Grant offers three distinct award categories for 501 (c) nonprofits based in the United States to receive support based on their organizational goals and the stage in their technology adoption journeys."
+    },
+    {
+      "url": "https://www.twilio.org/en-us/support-and-resources/impact-fund",
+      "fetched_at": "2026-12-15T00:12:16.071469+00:00",
+      "http_status": 200,
+      "content_hash": "2e387d9df35df2994cd3f9e0973bfab0ebeba56eb9a00d610f203b82ae12b59c",
+      "excerpt": "Through Twilio.org's Digital Innovation Grants, we've provided over $5M in funding to build the technical capacity of nonprofits across the world."
+    },
+    {
+      "url": "https://digitalready.verizonwireless.com/funding",
+      "fetched_at": "2026-12-15T00:12:59.158538+00:00",
+      "http_status": 200,
+      "content_hash": "55ff7239c135d23f9d0d91d61d780b8d113fb3fa4a83dd55f8416a5680f66a6e",
+      "excerpt": "Verizon, in partnership with LISC, will award $10,000 grants throughout 2027."
+    },
+    {
+      "url": "https://www.mcgovern.org/grants/",
+      "fetched_at": "2026-12-15T00:15:31.028901+00:00",
+      "http_status": 200,
+      "content_hash": "15175291f2d7f855c3744c37e4712aa90cb3057b0f248e773cd09e6cbbb53e58",
+      "excerpt": ""
+    },
+    {
+      "url": "https://www.holoniq.com/notes/107-edtech-mega-100m-vc-rounds",
+      "fetched_at": "2026-12-15T00:16:38.192677+00:00",
+      "http_status": 200,
+      "content_hash": "f8fd5b3ab745ea78763c7e5d78a55220998dc7582e57c69fd670c741c5d94812",
+      "excerpt": ""
+    },
+    {
+      "url": "https://www.grants.gov/search-results-detail/306744",
+      "fetched_at": "2026-12-15T00:17:14.195037+00:00",
+      "http_status": 200,
+      "content_hash": "5305640eebbfc30ed8ef6c128e7c1bfac16049ebd7bf85079cc9ed287ce82a85",
+      "excerpt": ""
+    },
+    {
+      "url": "https://www.ed.gov/grants-and-programs/grants-special-populations/grants-special-education-and-individuals-disabilities/ed-tech-media-and-materials-individuals-disabilities",
+      "fetched_at": "2026-12-15T00:17:26.920739+00:00",
+      "http_status": 403,
+      "content_hash": "8c6987c02241ebab69d2f6407ac5982c782725820b3c9adf41c3f59dbf08ca8b",
+      "excerpt": ""
+    },
+    {
+      "url": "https://apts.org/news/press-releases/st-louis-regional-public-media-inc-awarded-ready-learn-grant-the-us-department-of-education",
+      "fetched_at": "2026-12-15T00:17:32.989505+00:00",
+      "http_status": 200,
+      "content_hash": "f45b8e3ef3c481e63a558e26f08cd25690b8857069048718d6cb906b33971497",
+      "excerpt": "WASHINGTON \u2013 September 30, 2026 \u2013 St. Louis Regional Public Media, Inc., also known as Nine PBS, has been awarded over $11 million in year one of a five-year cycle through the Ready To Learn (RTL) grant program, which is administered by the U.S. Department of Health and Human Services on behalf of the U.S. Department of Education."
+    },
+    {
+      "url": "https://corporate.charter.com/digital-education/grants",
+      "fetched_at": "2026-12-15T00:19:00.698387+00:00",
+      "http_status": 200,
+      "content_hash": "0c06416693aaa5d5caa3b53be0fa7f0b63b6c298f675ecbcba475d2b02dc56ff",
+      "excerpt": "In 2026, Spectrum is awarding $1 million in grants that will be distributed to nonprofits."
+    },
+    {
+      "url": "https://rainwatercharitablefoundation.org/family-economic-security/early-childhood-and-family-support/ed-tech-rfa/",
+      "fetched_at": "2026-12-15T00:19:18.041708+00:00",
+      "http_status": 200,
+      "content_hash": "dc7cecc98be1678cb0e8e87160652498c0f1608c5ffe59821077e23dfcec3dec",
+      "excerpt": "Grants may range from $10,000 to $100,000, with some exceeding this amount."
+    },
+    {
+      "url": "https://www.isocfoundation.org/grant-programme/common-good-cyber-fund/",
+      "fetched_at": "2026-12-15T00:28:34.800597+00:00",
+      "http_status": 200,
+      "content_hash": "8300c8c42b54344c330d86a0d4de6128adbebc3169bda2c24a399ecadc779b85",
+      "excerpt": ""
+    },
+    {
+      "url": "https://www.grants.gov/search-results-detail/360157",
+      "fetched_at": "2026-12-15T00:36:48.150915+00:00",
+      "http_status": 200,
+      "content_hash": "5305640eebbfc30ed8ef6c128e7c1bfac16049ebd7bf85079cc9ed287ce82a85",
+      "excerpt": ""
+    },
+    {
+      "url": "https://commongoodcyber.org/news/common-good-cyber-fund-a-new-global-grant-program-supporting-cybersecurity-nonprofits/",
+      "fetched_at": "2026-12-15T00:36:55.487502+00:00",
+      "http_status": 200,
+      "content_hash": "e95b9330a12b3c3d83cea2b2af74150918425b13e03f06c2cbb395a8759412e3",
+      "excerpt": "Following the success of the pilot phase, we will launch an open call for proposals from 23 June to 4 August 2026 for at least USD $3.5 million disbursed through an estimated 15 two-year grants."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Nonprofit_Security_Grant_Program",
+      "fetched_at": "2026-12-15T00:37:58.028895+00:00",
+      "http_status": 200,
+      "content_hash": "6bc9ee5c997a026214261363b817e5f1aef6373cc3b8a2767e8c2da6d95d2e17",
+      "excerpt": "In 2024, DHS allocated $454.5 million to organizations under NSGP, the largest ever allocated toward the program, and an increase of $150 million over 2023."
+    }
+  ],
+  "considerations": [
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": null,
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No funding receipt was opened and verbatim-quoted this run.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://www.fiercehealthcare.com/health-tech/fierce-healthcare-fundraising-tracker-26"
+      ]
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": null,
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No specific company identified; page is a general grants portal, not a funding receipt for a company.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://taggs.hhs.gov/"
+      ]
+    },
+    {
+      "company": {
+        "name": "HRSA",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "HRSA is a government agency, not a for-profit startup or nonprofit grant recipient, and no funding receipt was opened.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://data.hrsa.gov/topics/grants/grants-dashboard"
+      ]
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No funding receipt was opened and no company data is available; the page only contains a JavaScript/cookie enablement message.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://www.fintechfutures.com/ai-in-fintech/new-york-based-fintech-avantos-raises-25m-series-a"
+      ]
+    },
+    {
+      "company": {
+        "name": "Found",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": "High",
+        "company_scale": "Scaleup",
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "org type undetermined (for-profit vs nonprofit)",
+      "evidence_state": "observed",
+      "cites": [
+        "https://found.com/series-c"
+      ],
+      "round": {
+        "stage": "Series C",
+        "amount_usd": 50000000,
+        "amount_raw": "$50 million",
+        "announced_date": null,
+        "lead_investor": "Sequoia",
+        "participants": [],
+        "evidence_url": "https://found.com/series-c",
+        "evidence_quote": "We are thrilled to announce that we have completed a $50 million Series C investment round."
+      },
+      "fit_score": 75,
+      "fit_breakdown": "Strong product-led fintech with high UX intensity, but scaleup stage and $400M valuation put it past the earliest ICP."
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": null,
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No funding receipt was opened and verbatim-quoted; the page contains only a government session-expiry notice with no company information.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://www.grants.gov/search-results-detail/314329"
+      ]
+    },
+    {
+      "company": {
+        "name": "Factory",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": "Medium",
+        "company_scale": "ICP",
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "outside the US (Unknown)",
+      "evidence_state": "observed",
+      "cites": [
+        "https://factory.com/news/series-b"
+      ],
+      "round": {
+        "stage": "Series B",
+        "amount_usd": 50000000,
+        "amount_raw": "$50M",
+        "announced_date": "2025-09-25",
+        "lead_investor": "NEA",
+        "participants": [],
+        "evidence_url": "https://factory.com/news/series-b",
+        "evidence_quote": "We have raised $50M for our Series B at a valuation of $300M."
+      },
+      "fit_score": 90,
+      "fit_breakdown": "Strong match: US-based, Series B, $50M raised, product with user interface, company is a startup in the target range."
+    },
+    {
+      "company": {
+        "name": "Blue Origin",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": "Low",
+        "company_scale": "Scaleup",
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "outside the US (Unknown)",
+      "evidence_state": "reported",
+      "cites": [
+        "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-space-defense-blue-origin-amca/"
+      ],
+      "round": {
+        "stage": "Series A",
+        "amount_usd": 10000000000,
+        "amount_raw": "$10 billion",
+        "announced_date": null,
+        "lead_investor": "Coatue and founder Jeff Bezos",
+        "participants": [],
+        "evidence_url": "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-space-defense-blue-origin-amca/",
+        "evidence_quote": "Blue Origin, manufacturer and operator of rocket engines, reusable launch vehicles, lunar landers, and satellite systems, raised $10 billion in what it described as an oversubscribed Series A financing at a more than $140 billion valuation."
+      },
+      "fit_score": 60,
+      "fit_breakdown": "US for-profit Series A with confirmed $10B funding receipt, but scaleup valuation and low end-user product surface reduce fit."
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "United States",
+        "org_type": "nonprofit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": "awsimaginegrant@amazon.com"
+      },
+      "decision": "ReviewedOut",
+      "reason": "Nonprofit grant amount is up to $200,000, below the $500,000 threshold.",
+      "evidence_state": "observed",
+      "cites": [
+        "https://aws.amazon.com/government-education/nonprofits/aws-imagine-grant-program/"
+      ],
+      "round": {
+        "stage": "Nonprofit (grant-funded)",
+        "amount_usd": 200000,
+        "amount_raw": "Up to $200,000 USD",
+        "announced_date": null,
+        "lead_investor": null,
+        "participants": [],
+        "evidence_url": "https://aws.amazon.com/government-education/nonprofits/aws-imagine-grant-program/",
+        "evidence_quote": "AWS Imagine Grant offers three distinct award categories for 501 (c) nonprofits based in the United States to receive support based on their organizational goals and the stage in their technology adoption journeys."
+      }
+    },
+    {
+      "company": {
+        "name": "Twilio.org Impact Fund",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": null,
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "Twilio.org Impact Fund is a grant-making program, not a for-profit Series A-D company or a nonprofit grant recipient, and no funding receipt was opened for the candidate.",
+      "evidence_state": "observed",
+      "cites": [
+        "https://www.twilio.org/en-us/support-and-resources/impact-fund"
+      ]
+    },
+    {
+      "company": {
+        "name": "Verizon",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": "Large",
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "Disqualified: not a startup funding receipt \u2014 this is a corporate small-business grant program, and the $10,000 grant is below the $500k nonprofit threshold.",
+      "evidence_state": "observed",
+      "cites": [
+        "https://digitalready.verizonwireless.com/funding"
+      ]
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": null,
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No candidate company identified; page contains a list of grants from a foundation, not a company profile.",
+      "evidence_state": "inferred",
+      "cites": [
+        "https://www.mcgovern.org/grants/"
+      ]
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No company funding receipt was opened and verbatim-quoted; the page is an industry article, not a company-specific funding announcement.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://www.holoniq.com/notes/107-edtech-mega-100m-vc-rounds"
+      ]
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "United States",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": null,
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No company information or funding receipt was found; page is a generic government notice.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://www.grants.gov/search-results-detail/306744"
+      ]
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": null,
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No page content or extracted fields available; insufficient information to classify.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://www.ed.gov/grants-and-programs/grants-special-populations/grants-special-education-and-individuals-disabilities/ed-tech-media-and-materials-individuals-disabilities"
+      ]
+    },
+    {
+      "company": {
+        "name": "St. Louis Regional Public Media, Inc.",
+        "domain": null,
+        "country": "United States",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": "Medium",
+        "company_scale": "Large",
+        "business_phone": "202-654-4222",
+        "contact_email": "skarp@apts.org"
+      },
+      "decision": "ReviewedOut",
+      "reason": "org type undetermined (for-profit vs nonprofit)",
+      "evidence_state": "observed-via-secondary",
+      "cites": [
+        "https://apts.org/news/press-releases/st-louis-regional-public-media-inc-awarded-ready-learn-grant-the-us-department-of-education"
+      ],
+      "fit_score": 55,
+      "fit_breakdown": "Large established nonprofit with a substantial federal grant, but not a typical product/UX design client; educational media and an interactive reading platform provide a moderate end-user surface."
+    },
+    {
+      "company": {
+        "name": "Spectrum",
+        "domain": "spectrum.com",
+        "country": "Unknown",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": "https://spectrum.com",
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": "DigitalEdGrant@spectrum.com"
+      },
+      "decision": "ReviewedOut",
+      "reason": "Disqualified: Spectrum is a for-profit company that is awarding grants to nonprofits; it is not a startup in the Series A-D range nor a nonprofit grant recipient, so it does not meet the funding receipt criteria.",
+      "evidence_state": "observed",
+      "cites": [
+        "https://corporate.charter.com/digital-education/grants"
+      ]
+    },
+    {
+      "company": {
+        "name": "Rainwater Charitable Foundation",
+        "domain": "rainwatercf.org",
+        "country": "Unknown",
+        "org_type": "nonprofit",
+        "hq_state": "Texas",
+        "website": "https://rainwatercf.org",
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": "jdavis@rainwatercf.org"
+      },
+      "decision": "ReviewedOut",
+      "reason": "Rainwater Charitable Foundation is a nonprofit grantmaker, not a Series A\u2013D for-profit, and the grant amounts ($10,000\u2013$100,000) do not exceed the $500,000 nonprofit threshold; no funding receipt was opened.",
+      "evidence_state": "observed",
+      "cites": [
+        "https://rainwatercharitablefoundation.org/family-economic-security/early-childhood-and-family-support/ed-tech-rfa/"
+      ],
+      "round": {
+        "stage": "Nonprofit (grant-funded)",
+        "amount_usd": 10000,
+        "amount_raw": "Grants may range from $10,000 to $100,000, with some exceeding this amount.",
+        "announced_date": null,
+        "lead_investor": null,
+        "participants": [],
+        "evidence_url": "https://rainwatercharitablefoundation.org/family-economic-security/early-childhood-and-family-support/ed-tech-rfa/",
+        "evidence_quote": "Grants may range from $10,000 to $100,000, with some exceeding this amount."
+      },
+      "fit_score": 0,
+      "fit_breakdown": "Not a fit: nonprofit grantmaker with sub-$500k grants and no funding receipt."
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "United States",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No funding receipt was opened and verbatim-quoted this run; the page contains only a U.S. government session notice with no company or funding information.",
+      "evidence_state": "not-assessed",
+      "cites": [
+        "https://www.grants.gov/search-results-detail/360157"
+      ]
+    },
+    {
+      "company": {
+        "name": "Common Good Cyber Fund",
+        "domain": "isocfoundation.org",
+        "country": "Unknown",
+        "org_type": "nonprofit",
+        "hq_state": null,
+        "website": "https://isocfoundation.org",
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "No funding receipt for the entity was opened and verbatim-quoted this run; the page announces a grant program, not a funding round received by Common Good Cyber Fund.",
+      "evidence_state": "observed",
+      "cites": [
+        "https://commongoodcyber.org/news/common-good-cyber-fund-a-new-global-grant-program-supporting-cybersecurity-nonprofits/"
+      ],
+      "round": {
+        "stage": "Nonprofit (grant-funded)",
+        "amount_usd": 3500000,
+        "amount_raw": "USD $3.5 million",
+        "announced_date": "2026-02-24",
+        "lead_investor": null,
+        "participants": [],
+        "evidence_url": "https://commongoodcyber.org/news/common-good-cyber-fund-a-new-global-grant-program-supporting-cybersecurity-nonprofits/",
+        "evidence_quote": "Following the success of the pilot phase, we will launch an open call for proposals from 23 June to 4 August 2026 for at least USD $3.5 million disbursed through an estimated 15 two-year grants."
+      }
+    },
+    {
+      "company": {
+        "name": "(name not found)",
+        "domain": null,
+        "country": "United States",
+        "org_type": "for-profit",
+        "hq_state": null,
+        "website": null,
+        "design_gap": "Unknown",
+        "ux_intensity": null,
+        "company_scale": null,
+        "business_phone": null,
+        "contact_email": null
+      },
+      "decision": "ReviewedOut",
+      "reason": "The page describes a government grant program, not a company; no specific company receiving funding was identified, and the criteria for a for-profit or nonprofit with a qualifying grant are not met.",
+      "evidence_state": "reported",
+      "cites": [
+        "https://en.wikipedia.org/wiki/Nonprofit_Security_Grant_Program"
+      ]
+    }
+  ]
+}
