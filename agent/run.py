@@ -8,9 +8,14 @@ the verbatim funding receipt + classifies fit from text code already fetched.
 Every query, every result, every fetch, and every company considered (accepted OR
 reviewed out) is recorded into the run-output JSON — the append-only log hand-off.
 
-Nothing here writes to the graph or Baserow directly; it emits a schema-valid
-run-output JSON that builder/build.py persists. The write-time receipt gate lives here:
-a funding fact survives only if its cited URL re-fetches and contains the verbatim quote.
+The run LOGIC writes to neither the graph nor Baserow: run() emits a schema-valid run-output JSON that
+builder/build.py persists. The write-time receipt gate lives here: a funding fact survives only if its
+cited URL re-fetches and contains the verbatim quote.
+
+One narrow exception, at the composition root only (__main__, never run()): after writing the run JSON, it
+flushes the in-memory model-call log to a Baserow table for troubleshooting (ADR-0026). That raw model I/O
+is Baserow-only (deletable) and never enters the run JSON/git; the flush is non-fatal. run() itself stays
+Baserow-free, so its unit tests remain offline.
 """
 from __future__ import annotations
 
@@ -28,7 +33,7 @@ import httpx
 import yaml
 from jsonschema import validate
 
-from agent import considerations, identity
+from agent import considerations, identity, modelcalls
 from agent.tools import fetch, openrouter, search
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +48,10 @@ class RunOutput:
     queries: list = field(default_factory=list)
     sources: list = field(default_factory=list)
     considerations: list = field(default_factory=list)
+    # The model-call log is held in memory for the composition root to flush to Baserow (ADR-0026). It is
+    # DELIBERATELY excluded from as_dict(): raw model I/O (page text + any contact PII) must never enter the
+    # committed run JSON / git — only the deletable Baserow store.
+    model_call_log: modelcalls.ModelCallLog | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -72,7 +81,9 @@ def run() -> RunOutput:
             "lane_set": CONFIG["lanes"],
         }
     )
-    openrouter.preflight()        # fail fast + legible if the model/provider routing is a dead end
+    log = modelcalls.ModelCallLog()   # captures each model call for troubleshooting; flushed by __main__ (ADR-0026)
+    out.model_call_log = log
+    openrouter.preflight(log)      # fail fast + legible if the model/provider routing is a dead end
     stats = {"model_calls": 0, "model_fail": 0}
 
     for lane in CONFIG["lanes"]:
@@ -86,7 +97,7 @@ def run() -> RunOutput:
                 "results": [],
             }
             # model triages which results are worth opening (reasons, fetches nothing)
-            triage = _triage(query_text, results, stats)
+            triage = _triage(query_text, results, stats, log, {"query": query_text, "lane": lane})
             result_by_url: dict[str, dict] = {}
             for r in results:
                 pursued = r["url"] in triage["pursue"]
@@ -100,7 +111,7 @@ def run() -> RunOutput:
             out.queries.append(qrec)
 
             for url in triage["pursue"]:
-                refused = _consider(url, lane, out, stats)
+                refused = _consider(url, lane, out, stats, log)
                 if refused and url in result_by_url:
                     # A pursued result the fetch refused (paywall/robots/SSRF) legitimately yields no
                     # Source; record WHY so the pursued->Source invariant becomes pursued->(Source OR a
@@ -133,18 +144,20 @@ def run() -> RunOutput:
     return out
 
 
-def _triage(query_text: str, results: list[dict], stats: dict) -> dict:
+def _triage(query_text: str, results: list[dict], stats: dict,
+            log: modelcalls.ModelCallLog | None = None, context: dict | None = None) -> dict:
     """Model triage for one query, ISOLATED: a provider or parse failure skips this query's results with
     a recorded reason instead of aborting the whole weekly run. Returns a valid triage dict either way."""
     stats["model_calls"] += 1
     try:
-        return openrouter.triage(query_text, results, ONTOLOGY)
+        return openrouter.triage(query_text, results, ONTOLOGY, log=log, context=context)
     except (RuntimeError, httpx.HTTPError) as exc:         # recover: skip this query, record why, go on
         stats["model_fail"] += 1
         return {"pursue": [], "skip": {r["url"]: f"triage unavailable: {str(exc)[:200]}" for r in results}}
 
 
-def _consider(url: str, lane: str, out: RunOutput, stats: dict | None = None) -> str | None:
+def _consider(url: str, lane: str, out: RunOutput, stats: dict | None = None,
+              log: modelcalls.ModelCallLog | None = None) -> str | None:
     """Fetch a company source, have the model extract+classify, apply the receipt gate.
 
     A model failure on this one URL is ISOLATED: the fetched source is still recorded and the URL simply
@@ -163,14 +176,18 @@ def _consider(url: str, lane: str, out: RunOutput, stats: dict | None = None) ->
         return exc.reason or "fetch refused"              # paywall/robots/SSRF: no Source, record the kind
     text = src.pop("text")                                # keep for analysis; persist excerpt, not text
     stats["model_calls"] += 1
+    mark = log.mark() if log is not None else 0           # tag this page's model calls with the company once resolved
     try:
-        analysis = openrouter.extract_and_classify(text, ONTOLOGY)   # model reasons over fetched text
+        analysis = openrouter.extract_and_classify(text, ONTOLOGY, log=log,
+                                                   context={"url": url, "lane": lane})   # model reasons over fetched text
     except (RuntimeError, httpx.HTTPError):               # recover: log the source, invent no company
         stats["model_fail"] += 1
         out.sources.append(src)
-        return
+        return                                            # the failed call is still in the model-call log (by url)
 
     cons = _to_consideration(analysis, lane, url)         # code owns the decision + the cited URL
+    if log is not None:
+        log.tag_since(mark, company=cons["company"]["name"])   # back-fill the resolved company onto its calls
 
     quote = (analysis.get("extracted") or {}).get("evidence_quote")
     if quote:
@@ -371,6 +388,21 @@ def _review_out(cons: dict, reason: str) -> None:
     cons["reason"] = reason
 
 
+def _flush_model_call_log(output: RunOutput) -> None:
+    """Composition root ONLY (never run()): flush the in-memory model-call log to the Baserow AI Model Calls
+    table for troubleshooting (ADR-0026). Baserow-only by design — this raw I/O never enters the run JSON/git.
+    Imported here, not at module top, so run()'s own logic keeps no Baserow dependency and its tests stay
+    offline. Non-fatal: a logging failure must never fail the research run."""
+    log = output.model_call_log
+    if log is None:
+        return
+    try:
+        from agent.tools import baserow
+        baserow.append_model_calls(log.baserow_rows(output.run["run_id"]))
+    except Exception as exc:  # noqa: BLE001 — intentional non-fatal boundary: the debug log must NEVER fail the run
+        print(f"  model-call log: not written ({type(exc).__name__}: {exc})", file=sys.stderr)   # recover + report
+
+
 if __name__ == "__main__":
     output = run()
     out_dir = ROOT / "data" / "runs"
@@ -378,5 +410,6 @@ if __name__ == "__main__":
     path = out_dir / f"{output.run['run_id']}.json"
     path.write_text(json.dumps(output.as_dict(), indent=2), encoding="utf-8")
     print(f"wrote {path}  ({output.run['counts']})")
+    _flush_model_call_log(output)   # Baserow-only model-call log for troubleshooting (ADR-0026)
     # builder + verifier run as separate workflow steps (see .github/workflows/weekly.yml)
     sys.exit(0)

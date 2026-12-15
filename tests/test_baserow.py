@@ -230,6 +230,51 @@ def test_project_log_sends_per_field_rows(monkeypatch):
         {"decision": "Accepted", "fit_score": 70, "cites": [], "company": {"name": "Y"}})
 
 
+def test_append_model_calls_posts_one_row_per_call(monkeypatch):
+    """append_model_calls posts each captured model call to the AI Model Calls table (ADR-0026)."""
+    posts = []
+
+    def handler(r):
+        if r.method == "GET":
+            return httpx.Response(200, json={"results": []})         # this run not yet logged
+        posts.append(r.url.path)
+        return httpx.Response(200, json={"id": 1})
+
+    _install(monkeypatch, handler)
+    baserow.append_model_calls([
+        {"Run ID": "r1", "Step": 11, "Call Type": "extract", "Status": "ok"},
+        {"Run ID": "r1", "Step": 13, "Call Type": "classify", "Status": "parse_error"},
+    ])
+    table = baserow.CONFIG["baserow"]["model_calls_table_id"]
+    assert len(posts) == 2 and all(f"/table/{table}/" in p for p in posts)
+
+
+def test_append_model_calls_is_idempotent_per_run(monkeypatch):
+    """A re-dispatch of the same run must not duplicate its model-call log (same dedup as the field-log)."""
+    posts = []
+
+    def handler(r):
+        if r.method == "GET":
+            return httpx.Response(200, json={"results": [{"Run ID": "r1"}]})   # already logged this run
+        posts.append(r.method)
+        return httpx.Response(200, json={"id": 1})
+
+    _install(monkeypatch, handler)
+    baserow.append_model_calls([{"Run ID": "r1", "Step": 11, "Call Type": "extract", "Status": "ok"}])
+    assert posts == []                                               # skipped: no duplicate rows
+
+
+def test_append_model_calls_is_non_fatal_when_the_write_fails(monkeypatch):
+    """The model-call debug log must NEVER fail the research run (ADR-0026): every POST fails, no raise."""
+    def handler(r):
+        if r.method == "GET":
+            return httpx.Response(200, json={"results": []})
+        return httpx.Response(500, json={"error": "calls table down"})
+
+    _install(monkeypatch, handler)
+    baserow.append_model_calls([{"Run ID": "r1", "Step": 11, "Call Type": "extract", "Status": "ok"}])  # no raise
+
+
 def test_to_row_drops_a_non_iso_funding_date_instead_of_400ing_the_date_column():
     """announced_date's "format": date is annotation-only (not asserted in validation), so a committed run
     can carry a free-form date. A Baserow date column 400s on that, so _to_row sends it only when it is a

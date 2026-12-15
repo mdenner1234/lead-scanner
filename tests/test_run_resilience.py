@@ -15,7 +15,7 @@ import httpx
 import pytest
 from jsonschema import validate
 
-from agent import run
+from agent import modelcalls, run
 from agent.tools import openrouter
 
 
@@ -31,7 +31,7 @@ def _fresh_stats() -> dict:
 # --- preflight: a dead-end routing config fails fast and legibly -----------------------------
 
 def test_preflight_passes_when_the_model_resolves(monkeypatch):
-    monkeypatch.setattr(openrouter, "_chat", lambda system, user, temperature: {"ok": True})
+    monkeypatch.setattr(openrouter, "_chat", lambda system, user, temperature, **_k: {"ok": True})
     assert openrouter.preflight() is None                       # no raise => routing is reachable
 
 
@@ -71,7 +71,7 @@ def test_triage_failure_is_isolated_and_skips_with_a_reason(monkeypatch):
 
 def test_triage_success_is_passed_through(monkeypatch):
     monkeypatch.setattr(openrouter, "triage",
-                        lambda q, results, ont: {"pursue": ["https://a.com/x"], "skip": {}})
+                        lambda q, results, ont, **_k: {"pursue": ["https://a.com/x"], "skip": {}})
     stats = _fresh_stats()
     triage = run._triage("q", [{"url": "https://a.com/x"}], stats)
     assert triage["pursue"] == ["https://a.com/x"]
@@ -99,7 +99,7 @@ def test_consider_isolates_a_model_failure(monkeypatch):
 
 def _stub_run_env(monkeypatch, *, triage):
     """Minimal offline environment for run.run(): one result per query, no real network."""
-    monkeypatch.setattr(openrouter, "preflight", lambda: None)
+    monkeypatch.setattr(openrouter, "preflight", lambda *a, **k: None)
     monkeypatch.setattr(run.search, "run",
                         lambda query_text, cfg: [{"url": "https://a.com", "title": "t", "rank": 1}])
     monkeypatch.setattr(openrouter, "triage", triage)
@@ -115,9 +115,39 @@ def test_run_fails_closed_when_every_model_call_fails(monkeypatch):
 
 def test_run_tolerates_a_healthy_empty_result(monkeypatch):
     # Model is up (triage succeeds) but nothing is pursued: a legitimate empty run, NOT a failure.
-    _stub_run_env(monkeypatch, triage=lambda q, results, ont: {"pursue": [], "skip": {}})
+    _stub_run_env(monkeypatch, triage=lambda q, results, ont, **_k: {"pursue": [], "skip": {}})
     out = run.run()                                             # does NOT raise
     validate(out.as_dict(), run.SCHEMA)
     assert out.run["counts"]["considered"] == 0
     assert out.run["counts"]["model_failures"] == 0
     assert out.run["counts"]["model_calls"] > 0                 # calls happened; none failed
+
+
+# --- model-call log (ADR-0026): captured in memory, NEVER serialized into the run JSON -------
+
+def test_model_call_log_is_captured_but_never_in_the_serialized_run(monkeypatch):
+    _stub_run_env(monkeypatch, triage=lambda q, results, ont, **_k: {"pursue": [], "skip": {}})
+    out = run.run()
+    assert out.model_call_log is not None                       # held in memory for the composition root to flush
+    assert "model_call_log" not in out.as_dict()               # ...but raw model I/O never enters the run JSON/git
+
+
+def test_consider_back_fills_the_resolved_company_onto_its_model_calls(monkeypatch):
+    """The model seam cannot know the company at call time; run._consider tags this page's calls once
+    extraction resolves it, so a troubleshooter can filter the model-call log by company (ADR-0026)."""
+    src = {"url": "https://acme.com", "fetched_at": "2026-12-14T00:00:00+00:00",
+           "http_status": 200, "content_hash": "h", "text": "page", "excerpt": ""}
+    monkeypatch.setattr(run.fetch, "get", lambda url: dict(src))
+
+    def _extract(text, ont, *, log=None, context=None):
+        if log is not None:                                     # the real seam records here; the stub stands in
+            log.record(call_type="extract", step=11, context=context,
+                       request="r", response="x", status="ok")
+        return {"extracted": {"name": "Acme Corp", "country": "United States", "org_type": "for-profit"},
+                "classified": {"decision": "ReviewedOut", "reason": "fit"}}
+
+    monkeypatch.setattr(openrouter, "extract_and_classify", _extract)
+    out = run.RunOutput(run={})
+    log = modelcalls.ModelCallLog()
+    run._consider("https://acme.com", "a-lane", out, _fresh_stats(), log)
+    assert log.calls[0]["company"] == "Acme Corp"              # back-filled by tag_since after extraction

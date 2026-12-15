@@ -5,10 +5,11 @@ deterministic guarantees (verbatim enforcement + the hard scope gates), not the 
 """
 from __future__ import annotations
 
+import httpx
 import pytest
 from jsonschema import validate
 
-from agent import considerations, run
+from agent import considerations, modelcalls, run
 from agent.tools import openrouter
 
 CONS_SCHEMA = run.SCHEMA["properties"]["considerations"]["items"]
@@ -19,7 +20,7 @@ PAGE = "Acme Robotics raised a $12 million Series A led by Example Ventures."
 
 def _queue_chat(monkeypatch, responses):
     calls = iter(responses)
-    monkeypatch.setattr(openrouter, "_chat", lambda system, user, temperature: next(calls))
+    monkeypatch.setattr(openrouter, "_chat", lambda system, user, temperature, **_k: next(calls))
 
 
 def _analysis(extracted=None, classified=None):
@@ -59,6 +60,85 @@ def test_message_json_rejects_non_json():
 def test_message_json_rejects_non_object():
     with pytest.raises(RuntimeError):
         openrouter._message_json({"choices": [{"message": {"content": "[1, 2]"}}]})
+
+
+# --- model-call log: capture request + raw response for troubleshooting (ADR-0026) -------
+
+def _fake_api(content):
+    return {"choices": [{"message": {"content": content}}]}
+
+
+def test_chat_records_the_request_and_raw_response_on_success(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(openrouter, "_post_with_retry", lambda body, key, **_k: _fake_api('{"ok": true}'))
+    log = modelcalls.ModelCallLog()
+    out = openrouter._chat("sys-prompt", "usr", 0.0, log=log, call_type="extract", step=11, context={"url": URL})
+    assert out == {"ok": True}
+    (c,) = log.calls
+    assert c["call_type"] == "extract" and c["step"] == 11 and c["status"] == "ok" and c["url"] == URL
+    assert '{"ok": true}' in c["response"]              # the RAW model output is captured (troubleshoot blanks)
+    assert "sys-prompt" in c["request"] and "[user]" in c["request"]   # the request is captured too
+
+
+def test_chat_records_an_unparseable_response_and_reraises(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(openrouter, "_post_with_retry", lambda body, key, **_k: _fake_api("not json at all"))
+    log = modelcalls.ModelCallLog()
+    with pytest.raises(RuntimeError):                    # the caller still sees the failure
+        openrouter._chat("s", "u", 0.0, log=log, call_type="extract", step=11)
+    assert log.calls[0]["status"] == "parse_error"
+    assert log.calls[0]["response"] == "not json at all"   # the unparseable output is still captured — the point
+
+
+def test_chat_records_an_http_failure_and_reraises(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    def _boom(body, key, **_k):
+        raise httpx.ConnectError("boom")
+    monkeypatch.setattr(openrouter, "_post_with_retry", _boom)
+    log = modelcalls.ModelCallLog()
+    with pytest.raises(httpx.HTTPError):
+        openrouter._chat("s", "u", 0.0, log=log, call_type="triage", step=8)
+    assert log.calls[0]["status"] == "transport_error" and "boom" in log.calls[0]["error"]
+
+
+def test_chat_without_a_log_captures_nothing_and_is_unchanged(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(openrouter, "_post_with_retry", lambda body, key, **_k: _fake_api('{"ok": true}'))
+    assert openrouter._chat("s", "u", 0.0) == {"ok": True}   # no log arg: back-compatible, nothing captured
+
+
+def test_chat_captures_the_error_envelope_when_there_is_no_message_content(monkeypatch):
+    """A 200 carrying an {"error": ...} object (no choices) must log the ENVELOPE, not a blank — so the
+    operator can tell a provider error from 'model returned null content' (judge-arch F1)."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(openrouter, "_post_with_retry",
+                        lambda body, key, **_k: {"error": {"message": "content filtered", "code": 451}})
+    log = modelcalls.ModelCallLog()
+    with pytest.raises(RuntimeError):
+        openrouter._chat("s", "u", 0.0, log=log, call_type="extract", step=11)
+    assert log.calls[0]["status"] == "empty"
+    assert "content filtered" in log.calls[0]["response"]    # the real error body, never a silent ""
+
+
+class _NonJsonResp:
+    text = "<html>502 Bad Gateway</html>"
+    def raise_for_status(self):
+        return None
+    def json(self):
+        raise ValueError("Expecting value")                 # a 200 whose body is not JSON
+
+
+def test_chat_records_a_non_json_200_and_reraises_so_callers_isolate_it(monkeypatch):
+    """A 200 with a non-JSON body must become a RuntimeError (so _triage/_consider isolate it) AND be captured
+    in the log with the body — not an uncaught crash that reds the whole run (judge-arch F4)."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(openrouter.time, "sleep", lambda *_: None)
+    monkeypatch.setattr(openrouter.httpx, "post", lambda *a, **k: _NonJsonResp())
+    log = modelcalls.ModelCallLog()
+    with pytest.raises(RuntimeError, match="not JSON"):
+        openrouter._chat("s", "u", 0.0, log=log, call_type="extract", step=11)
+    assert log.calls[0]["status"] == "parse_error"
+    assert "502 Bad Gateway" in log.calls[0]["response"]     # the raw body is captured for troubleshooting
 
 
 # --- extract: verbatim enforcement -------------------------------------------------------
@@ -201,7 +281,7 @@ def _src(text):
 def test_consider_records_exactly_one_consideration(monkeypatch):
     out = run.RunOutput(run={})
     monkeypatch.setattr(run.fetch, "get", lambda url: _src(PAGE))
-    monkeypatch.setattr(run.openrouter, "extract_and_classify", lambda text, ont: _analysis(
+    monkeypatch.setattr(run.openrouter, "extract_and_classify", lambda text, ont, **_k: _analysis(
         {"country": "United States", "org_type": "for-profit", "name": "Acme",
          "domain": "acme-robotics.com"},
         {"decision": "ReviewedOut", "reason": "passed on fit"}))
@@ -264,7 +344,7 @@ def test_dedup_keeps_two_genuinely_different_companies():
 def test_consider_receipt_gate_downgrades_when_quote_absent(monkeypatch):
     out = run.RunOutput(run={})
     monkeypatch.setattr(run.fetch, "get", lambda url: _src("a page that no longer states the amount"))
-    monkeypatch.setattr(run.openrouter, "extract_and_classify", lambda text, ont: _analysis(
+    monkeypatch.setattr(run.openrouter, "extract_and_classify", lambda text, ont, **_k: _analysis(
         {"name": "Acme", "country": "United States", "org_type": "for-profit", "stage": "Series A",
          "amount_raw": "$12 million", "evidence_quote": "Acme raised a $12 million Series A."},
         {"decision": "Accepted", "reason": "fits"}))

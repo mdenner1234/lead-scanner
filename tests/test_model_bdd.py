@@ -26,7 +26,7 @@ def ctx() -> dict:
 
 def _install_chat(ctx, monkeypatch):
     calls = iter(ctx["chat"])
-    monkeypatch.setattr(openrouter, "_chat", lambda system, user, temperature: next(calls))
+    monkeypatch.setattr(openrouter, "_chat", lambda system, user, temperature, **_k: next(calls))
 
 
 # --- Given: triage ----------------------------------------------------------------------

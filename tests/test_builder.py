@@ -230,6 +230,33 @@ def test_field_log_records_field_action_and_result_per_field(tmp_path):
     assert [r["Step"] for r in rows] == list(range(1, len(rows) + 1))   # 1-based monotonic index
 
 
+def test_field_log_carries_the_source_step_tying_each_field_to_its_pipeline_step():
+    """Each logged field carries the numbered pipeline step that PRODUCED it, so a blank field joins to the
+    model-call log by Company + Run + Source Step (ADR-0026): extract=11, classify=13, run-id=4, projection=26."""
+    cons = {"company": {"name": "Acme", "country": "United States", "design_gap": "High gap"},
+            "decision": "Accepted", "reason": "r", "cites": ["https://a/x"]}
+    rows = build._to_log_rows({"run": {"run_id": "r1", "started_at": "2026-12-14T00:00:00+00:00"},
+                               "considerations": [cons]})
+    step = {r["Field"]: r["Source Step"] for r in rows}
+    assert step["Company"] == 11                 # produced at extract
+    assert step["Design Gap Signal"] == 13       # produced at classify
+    assert step["Scan ID"] == 4                  # stamped when the run opens
+    assert step["Source Links"] == 26            # assembled at projection time
+
+
+def test_field_log_source_steps_match_steps_the_model_seam_actually_records():
+    """A field a MODEL produced must point at a step the seam records a call at, so the join reaches a real AI
+    Model Call row. The verbatim gate (12) runs NO model call, so no field may use it; the verbatim-gated
+    fields point at their extract call instead (judge-arch F2/F3)."""
+    from agent import modelcalls
+
+    assert {build._EXTRACT, build._CLASSIFY} <= modelcalls.MODEL_CALL_STEPS   # single-owner constants agree
+    assert 12 not in build._FIELD_SOURCE_STEP.values()        # the verbatim gate is never a join target
+    for f in ("Funding Amount", "Funding Evidence (Receipt)",
+              "Business Phone (verified, no cell)", "Company Contact Email"):
+        assert build._FIELD_SOURCE_STEP[f] == modelcalls.STEP_EXTRACT   # join hits the extract call that made it
+
+
 def test_field_log_never_echoes_contact_pii_values(tmp_path):
     """The log records only whether contact PII populated, never the value — so the Scanned Leads row stays
     the single PII store and the Log is not a second one needing its own erasure path (ADR-0025 Finding 1)."""

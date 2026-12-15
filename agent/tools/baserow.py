@@ -81,6 +81,36 @@ def append_log_rows(rows: list[dict]) -> None:
         print(f"  step-log: not written ({exc})", file=sys.stderr)
 
 
+def append_model_calls(rows: list[dict]) -> None:
+    """Append model-call rows (request + raw response + status, per call) to the Baserow AI Model Calls table
+    for troubleshooting (ADR-0026). Same discipline as append_log_rows: append-only, idempotent per run (skip
+    if this run_id is already logged, dedup self-verified client-side), per-row isolated, and NON-FATAL — the
+    debug log must never fail the research run. Baserow-only: this raw I/O never enters the committed run JSON.
+    """
+    if not rows:
+        return
+    table = CONFIG["baserow"].get("model_calls_table_id")
+    if not table:
+        return
+    base = f"/api/database/rows/table/{table}/"
+    run_id = rows[0].get("Run ID")
+    try:
+        with _client() as client:
+            try:
+                already = bool(run_id) and _log_has_run(client, table, run_id)
+            except httpx.HTTPError:
+                already = False                           # cannot check: append rather than lose the log entirely
+            if already:
+                return                                    # already logged this run: do not duplicate on re-dispatch
+            for row in rows:
+                try:
+                    _send(client, "POST", base, json=row)
+                except httpx.HTTPError as exc:            # one bad call never aborts the rest of the log
+                    print(f"  model-call log: skipped a call ({exc})", file=sys.stderr)
+    except (httpx.HTTPError, KeyError) as exc:            # table down or no token: report, do not fail the run
+        print(f"  model-call log: not written ({exc})", file=sys.stderr)
+
+
 def _log_has_run(client: httpx.Client, table: int, run_id: str) -> bool:
     """True only if the Log already holds a row whose Run ID equals run_id. The returned row is checked
     client-side: if Baserow ignored or mis-applied the space-containing "Run ID" filter and returned an

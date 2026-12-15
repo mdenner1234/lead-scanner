@@ -34,7 +34,7 @@ from pathlib import Path
 import kuzu
 from jsonschema import Draft202012Validator
 
-from agent import considerations, identity
+from agent import considerations, identity, modelcalls
 from agent.tools import baserow
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -457,6 +457,28 @@ def _field_specs(consideration: dict, run: dict | None = None) -> list[tuple]:
     ]
 
 
+# The numbered pipeline step (the Scan Steps table) that PRODUCES each field's value, so a blank field in the
+# Log joins to the model-call log (ADR-0026) by Company + Run + this step: blank field -> its Source Step ->
+# the AI Model Call for that company/step -> the raw response that did or did not produce it. For a field a
+# model produced, this MUST be a step the seam actually records a call at (11 extract, 13 classify from the
+# shared owner) — NOT the verbatim gate (12), which runs no model call, so the verbatim-gated fields point at
+# the EXTRACT call that produced them; the field-log Detail still says "rejected by verbatim" when the gate
+# nulled a value, so that distinction is not lost (judge-arch F2/F3). The code-only steps are deterministic
+# (no model call expected): 4 run-id stamp, 18 decision/record, 26 projection-time assembly.
+_EXTRACT, _CLASSIFY = modelcalls.STEP_EXTRACT, modelcalls.STEP_CLASSIFY   # single owner (agent/modelcalls.py)
+_STEP_RUN_OPEN, _STEP_DECISION, _STEP_PROJECTION = 4, 18, 26              # deterministic, code-only steps
+_FIELD_SOURCE_STEP = {
+    "Company": _EXTRACT, "Status": _STEP_DECISION, "Week Of": _STEP_PROJECTION, "Scan ID": _STEP_RUN_OPEN,
+    "Domain": _EXTRACT, "Website": _EXTRACT, "Org Type": _EXTRACT, "Country": _EXTRACT,
+    "Industry": _CLASSIFY, "State (US — HQ)": _EXTRACT, "Funding Stage": _EXTRACT,
+    "Funding Amount": _EXTRACT, "Funding Round Date": _EXTRACT, "Lead Investor / Top Funder": _EXTRACT,
+    "Funding Evidence (Receipt)": _EXTRACT, "Evidence State": _CLASSIFY, "Source Links": _STEP_PROJECTION,
+    "Design Gap Signal": _CLASSIFY, "Product UX Intensity": _CLASSIFY, "Company Scale": _CLASSIFY,
+    "Business Phone (verified, no cell)": _EXTRACT, "Company Contact Email": _EXTRACT,
+    "Notes": _STEP_DECISION, "Limitations / Not Verified": _CLASSIFY,
+}
+
+
 # Contact-PII fields whose VALUE is never echoed into the log: the log records only whether they populated
 # (success/failure), so the Scanned Leads row stays the single store of that PII and the Log is not a second
 # one needing its own erasure path (ADR-0025, judge-arch Finding 1).
@@ -498,8 +520,9 @@ def _to_log_rows(data: dict) -> list[dict]:
                 result, detail = "failure", f"{raw!r} rejected by {action}"   # produced but dropped as invalid
             else:
                 result, detail = "failure", "no value produced by the agent"
-            rows.append({"Run ID": run_id, "Step": step, "Timestamp": at, "Company": company,
-                         "Field": field, "Action": action, "Result": result, "Detail": detail[:_LOG_CAP]})
+            rows.append({"Run ID": run_id, "Step": step, "Source Step": _FIELD_SOURCE_STEP.get(field, 26),
+                         "Timestamp": at, "Company": company, "Field": field, "Action": action,
+                         "Result": result, "Detail": detail[:_LOG_CAP]})
     return rows
 
 

@@ -70,4 +70,5 @@ scope:
 baserow:
   database_id: 889292
   table_id: 1376362                    # projection target (current leads)
-  log_table_id: 1384979                # per-step execution log (ADR-0025)
+  log_table_id: 1384979                # per-field population log (ADR-0025)
+  model_calls_table_id: 1385463        # run-time model-call log: request + raw response, Baserow-only (ADR-0026)

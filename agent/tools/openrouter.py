@@ -25,6 +25,8 @@ from pathlib import Path
 import httpx
 import yaml
 
+from agent import modelcalls
+
 CONFIG = yaml.safe_load((Path(__file__).resolve().parents[2] / "config.yaml").read_text())
 _ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
 _PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -33,22 +35,53 @@ _PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 _VERBATIM_FIELDS = ("amount_raw", "evidence_quote", "contact_email", "business_phone")
 
 
-def _chat(system: str, user: str, temperature: float) -> dict:
-    """Call the model and return its JSON object. Raises on a missing key or a malformed response."""
+def _chat(system: str, user: str, temperature: float, *, log: modelcalls.ModelCallLog | None = None,
+          call_type: str = "", step: int = 0, context: dict | None = None) -> dict:
+    """Call the model and return its JSON object. Raises on a missing key or a malformed response.
+
+    When `log` (a modelcalls.ModelCallLog) is given, record THIS call's request, raw response and status —
+    on success AND on every failure path, then re-raise — so a blank or wrong field can be traced to exactly
+    what the model returned, and a failed call is visible rather than silently yielding nothing (ADR-0026).
+    The seam itself writes nothing to Baserow; it only appends plain data to `log`.
+    """
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
         raise RuntimeError("OPENROUTER_API_KEY is not set (configure the GitHub Actions secret)")
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     body = {
         "model": CONFIG["model"]["slug"],
         "provider": CONFIG["model"]["provider"],   # US hosts + no-training; fallbacks on (ADR-0019)
         "temperature": temperature,
         "response_format": {"type": "json_object"},
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        "messages": messages,
     }
-    return _message_json(_post_with_retry(body, key))
+
+    def _note(response: object, status: str, error: str = "") -> None:
+        if log is not None:
+            log.record(call_type=call_type, step=step, context=context,
+                       request=modelcalls.render_request(messages, temperature),
+                       response=response, status=status, error=error)
+
+    try:
+        api = _post_with_retry(body, key)
+    except httpx.HTTPError as exc:                    # report the failed call, then re-raise (caller isolates)
+        _note("", "http_error" if isinstance(exc, httpx.HTTPStatusError) else "transport_error", repr(exc))
+        raise
+    except RuntimeError as exc:                        # a 200 whose body was not JSON (see _post_with_retry)
+        _note(str(exc), "parse_error", str(exc))      # the body snippet is in the message; record it, then raise
+        raise
+    content = modelcalls.content_or_empty(api)        # the raw message, even if it does not parse
+    try:
+        parsed = _message_json(api)
+    except RuntimeError as exc:
+        body_text = content or modelcalls.raw_envelope(api)   # no message content -> capture the error envelope
+        _note(body_text, "empty" if not content else "parse_error", str(exc))
+        raise
+    _note(content, "ok")
+    return parsed
 
 
-def preflight() -> None:
+def preflight(log: modelcalls.ModelCallLog | None = None) -> None:
     """One cheap call to confirm the configured model + provider routing actually resolves.
 
     A dead-end routing config — a slug none of the pinned providers serve, or constraints that filter
@@ -58,7 +91,8 @@ def preflight() -> None:
     failure (the message says what to fix); returns None on success.
     """
     try:
-        _chat("You are a readiness probe.", 'Reply with {"ok": true}.', 0.0)
+        _chat("You are a readiness probe.", 'Reply with {"ok": true}.', 0.0,
+              log=log, call_type="preflight", step=modelcalls.STEP_PREFLIGHT)
     except httpx.HTTPStatusError as exc:
         code = exc.response.status_code
         hint = {
@@ -90,7 +124,11 @@ def _post_with_retry(body: dict, key: str, *, attempts: int = 3) -> object:
         try:
             r = httpx.post(_ENDPOINT, json=body, headers=headers, timeout=120)
             r.raise_for_status()
-            return r.json()
+            try:
+                return r.json()
+            except ValueError as exc:                     # a 200 with a non-JSON body: not transient — fail with
+                raise RuntimeError(                       # the body so the call is isolated AND logged, not a crash
+                    f"model response body was not JSON: {r.text[:500]}") from exc
         except httpx.TransportError:                      # connect/read timeouts, network errors
             if attempt == attempts:
                 raise
@@ -116,7 +154,8 @@ def _message_json(api_response: object) -> dict:
     return parsed
 
 
-def triage(query_text: str, results: list[dict], ontology: dict) -> dict:
+def triage(query_text: str, results: list[dict], ontology: dict, *,
+           log: modelcalls.ModelCallLog | None = None, context: dict | None = None) -> dict:
     """Return {'pursue': [url, ...], 'skip': {url: reason}}. Reasons over result metadata only.
 
     Enforced in code, not trusted to the model: pursue is intersected with the input URLs (so an
@@ -128,7 +167,8 @@ def triage(query_text: str, results: list[dict], ontology: dict) -> dict:
         "query": query_text,
         "results": json.dumps(shown, ensure_ascii=False),
     })
-    raw = _chat(prompt, "Return the pursue/skip JSON.", CONFIG["model"]["temperature_extract"])
+    raw = _chat(prompt, "Return the pursue/skip JSON.", CONFIG["model"]["temperature_extract"],
+                log=log, call_type="triage", step=modelcalls.STEP_TRIAGE, context=context)
     if not isinstance(raw.get("pursue"), list):
         raise RuntimeError("triage response missing a 'pursue' list")  # noqa: TRY004 - malformed model output, not a caller TypeError
     input_urls = [r["url"] for r in results]
@@ -138,7 +178,8 @@ def triage(query_text: str, results: list[dict], ontology: dict) -> dict:
     return {"pursue": pursue, "skip": skip}
 
 
-def extract_and_classify(page_text: str, ontology: dict) -> dict:
+def extract_and_classify(page_text: str, ontology: dict, *,
+                         log: modelcalls.ModelCallLog | None = None, context: dict | None = None) -> dict:
     """Two pass. extract.md (temp 0, verbatim) then classify.md (rubric injected from ontology).
 
     Returns {'extracted': {...}, 'classified': {...}}. Verbatim fields the model could not have
@@ -148,6 +189,7 @@ def extract_and_classify(page_text: str, ontology: dict) -> dict:
         _fill(_load_prompt("extract.md"), {"page_text": page_text}),
         "Return the extraction JSON.",
         CONFIG["model"]["temperature_extract"],
+        log=log, call_type="extract", step=modelcalls.STEP_EXTRACT, context=context,
     )
     for field in _VERBATIM_FIELDS:
         extracted[field] = _verbatim_or_none(extracted.get(field), page_text)
@@ -160,6 +202,7 @@ def extract_and_classify(page_text: str, ontology: dict) -> dict:
         }),
         "Return the classification JSON.",
         CONFIG["model"]["temperature_classify"],
+        log=log, call_type="classify", step=modelcalls.STEP_CLASSIFY, context=context,
     )
     return {"extracted": extracted, "classified": classified}
 
